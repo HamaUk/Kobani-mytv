@@ -45,6 +45,11 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
+          # Pinned to the SDK this project was generated with (see .metadata:
+          # revision ad70ec46 / pubspec.lock flutter: ">=3.44.0"). Newer stable
+          # builds (3.50+) require Gradle 9.3.1, which AGP 8.11.1 does not
+          # support, so the unpinned channel broke the build.
+          flutter-version: '3.44.4'
           channel: 'stable'
           cache: true
 

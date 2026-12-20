@@ -51,7 +51,7 @@ extension _AdminUpdateTabExt on _AdminScreenState {
             final val = snap.data?.snapshot.value;
             if (val == null) return const Text('No active update.', style: TextStyle(color: Colors.white54));
             final map = val as Map;
-            // PocketBase may store bool or string — handle both
+            // The local store may hold a bool or a string — handle both
             final isActive = map['isActive'] == true || map['isActive'] == 'true';
             final url = (map['apkUrl'] ?? '').toString();
             if (!isActive || url.isEmpty) return const Text('No active update.', style: TextStyle(color: Colors.white54));

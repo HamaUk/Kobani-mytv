@@ -12,7 +12,6 @@ import 'package:simple_pip_mode/simple_pip.dart';
 import 'dart:ui' show ImageFilter;
 import 'package:animations/animations.dart';
 
-import '../../services/pocketbase_service.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'fullscreen_player_page.dart';
 import '../../services/optic_player.dart';

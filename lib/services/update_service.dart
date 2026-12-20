@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'pocketbase_database_mock.dart';
+import 'local_database.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,14 +42,14 @@ Future<String?> getHandledUpdateUrl() async {
 final updateManagerProvider = StreamProvider<AppUpdateData>((ref) {
   final controller = StreamController<AppUpdateData>();
 
-  final sub = PocketBaseDatabase.instance
+  final sub = LocalDatabase.instance
       .ref('sync/global/updateManager')
       .onValue
       .listen((event) {
     final val = event.snapshot.value;
-    debugPrint('[UpdateService] Raw PocketBase value: $val');
+    debugPrint('[UpdateService] Raw stored value: $val');
     if (val is Map) {
-      // PocketBase toJson() returns full record with id/collectionId/etc.
+      // The local store returns the full record with its id.
       // The fields 'isActive' and 'apkUrl' are stored at the top level.
       final active = val['isActive'] == true;
       final url = (val['apkUrl'] ?? '').toString().trim();

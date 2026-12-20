@@ -11,7 +11,7 @@ class SessionNotifier extends Notifier<SessionState> {
   @override
   SessionState build() {
     // ── Access-code gate removed ──────────────────────────────────────────────
-    // There is no login screen and no PocketBase activation code any more, so a
+    // There is no login screen and no activation code any more, so a
     // session is always valid. Kept as a Notifier (rather than deleting the
     // provider) because settings/analytics still read the session state.
     return SessionState(loggedIn: true);

@@ -2,8 +2,6 @@ import 'dart:async';
 import '../../services/platform_service.dart';
 import 'dart:ui';
 import 'dart:math' as math;
-import 'package:pocketbase/pocketbase.dart';
-import '../../services/pocketbase_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:flutter/material.dart';
@@ -27,7 +25,7 @@ import '../../providers/channel_library_provider.dart';
 import '../../providers/local_sort_provider.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../services/palette_service.dart';
-import '../../services/pocketbase_database_mock.dart';
+import '../../services/local_database.dart';
 import '../../services/playlist_service.dart';
 import '../../services/settings_service.dart';
 
@@ -47,7 +45,7 @@ import '../../widgets/dynamic_background.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
 
-  // Admin portal is handled via AdminScreen with PocketBase Auth.
+  // Admin portal is handled via AdminScreen with local owner credentials.
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -2731,7 +2729,7 @@ class _GlobalAnnouncementTicker extends ConsumerWidget {
     final settings = ref.watch(appUiSettingsProvider).asData?.value ?? const AppSettingsData();
     final accent = AppTheme.accentColor(settings.gradientPreset);
     return StreamBuilder<DatabaseEvent>(
-      stream: PocketBaseDatabase.instance.ref('sync/global/announcement/globalannounce1').onValue,
+      stream: LocalDatabase.instance.ref('sync/global/announcement/globalannounce1').onValue,
       builder: (context, snapshot) {
         if (!snapshot.hasData || snapshot.data?.snapshot.value == null) {
           return const SizedBox.shrink();

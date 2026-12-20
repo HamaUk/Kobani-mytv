@@ -11,9 +11,10 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:googleapis_auth/auth_io.dart' hide ResponseType;
 import 'package:firebase_core/firebase_core.dart';
 import '../firebase_options.dart';
-import 'pocketbase_service.dart';
-import 'package:firebase_database/firebase_database.dart';
-import 'pocketbase_database_mock.dart';
+// Only FirebaseDatabase is needed from this package: it also exports its own
+// DatabaseReference/DatabaseEvent, which would clash with local_database.dart.
+import 'package:firebase_database/firebase_database.dart' show FirebaseDatabase;
+import 'local_database.dart';
 import '../main.dart';
 import 'playlist_service.dart';
 import '../ui/player/player_screen.dart';
@@ -32,7 +33,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     // The `loginCodes` collection belonged to the removed access-code gate;
     // with no login there is nothing to refresh for it.
     if (collection != null && collection != 'loginCodes') {
-      PocketBaseDatabase.instance.notify(collection);
+      LocalDatabase.instance.notify(collection);
     }
   }
 }
@@ -83,7 +84,7 @@ class NotificationService {
         final collection = message.data['collection'] as String?;
         // `loginCodes` is gone with the access-code gate — ignore it.
         if (collection != null && collection != 'loginCodes') {
-          PocketBaseDatabase.instance.notify(collection);
+          LocalDatabase.instance.notify(collection);
         }
       }
 
@@ -98,7 +99,7 @@ class NotificationService {
     });
 
     // Listen to Firebase RTDB for broadcasts from the Web Admin panel
-    // (Since Web Admin cannot securely authenticate with PocketBase without a backend)
+    // (The admin portal signs in locally, so there is no backend to authenticate against)
     try {
       FirebaseDatabase.instance.ref('sync/global/notifications/broadcast').onValue.listen((event) async {
         final data = event.snapshot.value as Map?;
@@ -120,9 +121,9 @@ class NotificationService {
       });
     } catch (e) { debugPrint('Caught error in notification_service.dart: $e'); }
 
-    // Listen to PocketBase for broadcasts from the Flutter App Admin panel
+    // Listen to the local store for broadcasts pushed from the admin panel
     try {
-      PocketBaseDatabase.instance.ref('sync/global/notifications/broadcast').onValue.listen((event) async {
+      LocalDatabase.instance.ref('sync/global/notifications/broadcast').onValue.listen((event) async {
         final data = event.snapshot.value as Map?;
         if (data != null && data['id'] != null) {
           final id = data['id'].toString();
@@ -330,7 +331,7 @@ class NotificationService {
     // In this case, skip downloading and return an empty string to avoid a crash.
     String finalUrl = url;
     if (!url.startsWith('http') && !url.startsWith('data:')) {
-      // Cannot construct valid PocketBase file URL without the record ID.
+      // Cannot build a remote file URL without a record id; the image is bundled.
       // Caller should pass full http URLs for notification images.
       throw Exception('Cannot resolve relative image URL without record ID: $url');
     }

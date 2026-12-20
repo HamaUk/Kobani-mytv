@@ -161,7 +161,7 @@ class Channel {
 
 /// Kept for callers that just want "the channel list, now" (deep links,
 /// notifications). It used to read the SharedPreferences cache that the
-/// PocketBase stream populated; with a bundled catalogue the snapshot *is* the
+/// Local store stream populated; with a bundled catalogue the snapshot *is* the
 /// cache, so this simply returns the local data.
 Future<List<Channel>> loadCachedChannels() => LocalCatalogue.instance.all();
 
@@ -169,7 +169,7 @@ Future<List<Channel>> loadCachedChannels() => LocalCatalogue.instance.all();
 //  BUNDLED CATALOGUE
 //
 //  The channel + movie list now comes from the assets shipped inside the APK
-//  (see local_catalogue.dart). No PocketBase, no login, no network.
+//  (see local_catalogue.dart). No backend, no login, no network.
 //
 //  The old implementation streamed /api/kobani-init and subscribed to the
 //  `managedPlaylist` collection in realtime. That is all gone: the catalogue is

@@ -6,7 +6,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-import 'services/pocketbase_service.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:dpad/dpad.dart';
@@ -18,6 +17,7 @@ import 'providers/ui_settings_provider.dart';
 import 'services/notification_service.dart';
 import 'services/settings_service.dart';
 import 'services/analytics_service.dart';
+import 'services/auth_service.dart';
 import 'ui/dashboard/dashboard_screen.dart';
 import 'ui/onboarding/onboarding_screen.dart';
 import 'services/platform_service.dart';
@@ -80,14 +80,14 @@ void main() async {
 
   final prefs = await SharedPreferences.getInstance();
 
-  try {
-    PocketBaseService().initialize('https://api.optictv.cloud', prefs);
-  } catch (e) {
-    debugPrint('PocketBase initialization failed: $e');
-  }
+  // Warm the admin session cache so the portal can read the signed-in flag
+  // during its very first build. PocketBase is gone, so there is no backend
+  // client to initialise — the portal authenticates against built-in
+  // credentials and stores the session in prefs.
+  await AuthService.warmCache();
 
   // ── Access-code gate removed ────────────────────────────────────────────────
-  // The app used to require a PocketBase activation code and refused to open
+  // The app used to require an activation code and refused to open
   // the dashboard without one. The catalogue is now bundled in the APK, so
   // there is nothing to authenticate against — the session is always active.
   // `initialCode` is kept only so any stale value in prefs is harmless.

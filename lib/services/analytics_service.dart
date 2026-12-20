@@ -1,10 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'pocketbase_service.dart';
 
 final analyticsServiceProvider = Provider((ref) => AnalyticsService());
 
@@ -50,22 +49,61 @@ class AnalyticsService {
     await _postEvent('channel_stop', channelId: channelId, channelName: channelName);
   }
 
+  /// ─────────────────────────────────────────────────────────────────────────
+  ///  Events are kept on the device.
+  ///
+  ///  They used to be POSTed to a PocketBase `analytics_events` collection.
+  ///  That backend is gone, so the counters are accumulated locally instead —
+  ///  same numbers, no network round trip and no server to pay for.
+  /// ─────────────────────────────────────────────────────────────────────────
   Future<void> _postEvent(String eventType, {String? channelId, String? channelName}) async {
     try {
       if (_userId == null) await _initUserId();
-      
-      final pb = PocketBaseService().pb;
-      await pb.collection('analytics_events').create(body: {
-        'user_id': _userId,
+
+      final prefs = await SharedPreferences.getInstance();
+      final events = _readEvents(prefs);
+
+      events.add({
+        'user_id': _userId ?? '',
         'session_id': _sessionId,
         'event_type': eventType,
         'channel_id': channelId ?? '',
         'channel_name': channelName ?? '',
+        'created': DateTime.now().toUtc().toIso8601String().replaceFirst('T', ' '),
       });
+
+      // Keep the newest 2000 events so the dashboard stays responsive.
+      if (events.length > _maxEvents) {
+        events.removeRange(0, events.length - _maxEvents);
+      }
+
+      await prefs.setString(_kEventsKey, _encode(events));
     } catch (e) {
-      debugPrint('Failed to post analytics event: $e');
+      debugPrint('Failed to store analytics event: $e');
     }
   }
+
+  static const String _kEventsKey = 'analytics_events_local';
+  static const int _maxEvents = 2000;
+
+  List<Map<String, dynamic>> _readEvents(SharedPreferences prefs) {
+    final raw = prefs.getString(_kEventsKey);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    } catch (e) {
+      debugPrint('Analytics cache unreadable, starting fresh: $e');
+    }
+    return [];
+  }
+
+  String _encode(List<Map<String, dynamic>> events) => jsonEncode(events);
 
   Stream<AnalyticsDashboardData> getDashboardDataStream() {
     return Stream.periodic(const Duration(seconds: 10))
@@ -75,61 +113,36 @@ class AnalyticsService {
 
   Future<AnalyticsDashboardData> _fetchDashboardData() async {
     try {
-      final pb = PocketBaseService().pb;
-      
+      final prefs = await SharedPreferences.getInstance();
+      final records = _readEvents(prefs);
+
       // Get start of today (UTC)
       final now = DateTime.now().toUtc();
-      final startOfDay = DateTime.utc(now.year, now.month, now.day).toIso8601String().replaceFirst('T', ' ');
-      
-      int allTimeUniqueUsers = 0;
-      int allTimeTotalSessions = 0;
-      int allTimeChannelStarts = 0;
+      final startOfDay =
+          DateTime.utc(now.year, now.month, now.day).toIso8601String().replaceFirst('T', ' ');
 
-      // 1. Try fetching all-time stats
-      try {
-        final allTimeStatsRes = await pb.collection('analytics_all_time_stats').getFullList();
-        if (allTimeStatsRes.isNotEmpty) {
-          final stats = allTimeStatsRes.first;
-          allTimeUniqueUsers = stats.getIntValue('unique_users');
-          allTimeTotalSessions = stats.getIntValue('total_sessions');
-          allTimeChannelStarts = stats.getIntValue('channel_views');
-        }
-      } catch (e) {
-        debugPrint('All time stats query skipped/timed out: $e');
-      }
-
-      // 2. Fetch today's records (uses the new idx_ae_created index for instant response)
-      final records = await pb.collection('analytics_events').getFullList(
-        filter: 'created >= "$startOfDay"'
-      );
-      
-      
       final uniqueUsers = <String>{};
       final uniqueSessions = <String>{};
       int channelStarts = 0;
-      
+
       // 4-Hour buckets: 0, 1, 2, 3, 4, 5 (for 00-04, 04-08, ...)
       final fourHourBuckets = <int, Set<String>>{0: {}, 1: {}, 2: {}, 3: {}, 4: {}, 5: {}};
       final channelCounts = <String, int>{};
-      final channelNames = <String, String>{};
 
-      for (var r in records) {
-        final userId = r.getStringValue('user_id');
-        final sessionId = r.getStringValue('session_id');
-        final type = r.getStringValue('event_type');
-        final chId = r.getStringValue('channel_id');
-        final chName = r.getStringValue('channel_name');
-        
-        // Parse time to get 4-hour bucket
-        final createdStr = r.getStringValue('created');
+      for (final r in records) {
+        final createdStr = (r['created'] ?? '') as String;
         if (createdStr.isEmpty) continue;
-        
+
         final dtUtc = DateTime.tryParse(createdStr)?.toUtc();
         if (dtUtc == null) continue;
-        
-        // We no longer calculate allTime stats manually because they are fetched from the view.
 
-        // All records fetched are guaranteed to be from today because of the PocketBase filter!
+        // Today's tiles only count today's events.
+        if (createdStr.compareTo(startOfDay) < 0) continue;
+
+        final userId = (r['user_id'] ?? '') as String;
+        final sessionId = (r['session_id'] ?? '') as String;
+        final type = (r['event_type'] ?? '') as String;
+        final chName = (r['channel_name'] ?? '') as String;
 
         final dt = dtUtc.toLocal();
         if (userId.isNotEmpty) {
@@ -138,18 +151,18 @@ class AnalyticsService {
             fourHourBuckets[bucket]!.add(userId);
           }
         }
-        
+
         if (userId.isNotEmpty) uniqueUsers.add(userId);
         if (sessionId.isNotEmpty) uniqueSessions.add(sessionId);
-        
+
         if (type == 'channel_start') {
           channelStarts++;
           if (chName.isNotEmpty) {
-             channelCounts[chName] = (channelCounts[chName] ?? 0) + 1;
+            channelCounts[chName] = (channelCounts[chName] ?? 0) + 1;
           }
         }
       }
-      
+
       final bucketCounts = <String, int>{
         '00-04': fourHourBuckets[0]!.length,
         '04-08': fourHourBuckets[1]!.length,
@@ -158,21 +171,23 @@ class AnalyticsService {
         '16-20': fourHourBuckets[4]!.length,
         '20-24': fourHourBuckets[5]!.length,
       };
-      
+
       final topChannels = channelCounts.entries.map((e) => {
         'name': e.key,
         'total': e.value,
       }).toList();
-      
+
       topChannels.sort((a, b) => (b['total'] as int).compareTo(a['total'] as int));
 
+      // With no backend there is no all-time view, so the local window is the
+      // only source: "all time" falls back to today's numbers.
       return AnalyticsDashboardData(
         uniqueUsers: uniqueUsers.length,
         totalSessions: uniqueSessions.length,
         channelViews: channelStarts,
-        allTimeUniqueUsers: allTimeUniqueUsers > 0 ? allTimeUniqueUsers : uniqueUsers.length,
-        allTimeTotalSessions: allTimeTotalSessions > 0 ? allTimeTotalSessions : uniqueSessions.length,
-        allTimeChannelViews: allTimeChannelStarts > 0 ? allTimeChannelStarts : channelStarts,
+        allTimeUniqueUsers: uniqueUsers.length,
+        allTimeTotalSessions: uniqueSessions.length,
+        allTimeChannelViews: channelStarts,
         usersBy4Hour: bucketCounts,
         topChannels: topChannels.take(5).toList(),
       );

@@ -248,7 +248,7 @@ extension _AdminAnnouncementTabExt on _AdminScreenState {
       debugPrint('FCM error: $e');
     }
 
-    // 2. Best-effort PocketBase history save (silently ignore 403 errors)
+    // 2. Best-effort history save to the local store (silently ignore failures)
     try { await _notifBroadcastRef.set(notifObj); } catch (e) { debugPrint('Caught error in admin_announcement_tab.dart: $e'); }
     try { await _notifHistoryRef.push().set(notifObj); } catch (e) { debugPrint('Caught error in admin_announcement_tab.dart: $e'); }
 

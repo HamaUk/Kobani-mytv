@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
-import '../../services/pocketbase_database_mock.dart';
+import '../../services/local_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -88,7 +88,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
   bool _updateIsActive = false;
 
   // Admin Auth Shield State
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isAuthenticating = false;
   bool _isAuthenticated = false;
@@ -124,16 +124,18 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
 
   // Health checker state
 
-  DatabaseReference get _playlistRef => PocketBaseDatabase.instance.ref(_playlistPath);
-  DatabaseReference get _groupsRef => PocketBaseDatabase.instance.ref(_groupsPath);
-  DatabaseReference get _announcementRef => PocketBaseDatabase.instance.ref(_announcementPath);
-  DatabaseReference get _notifBroadcastRef => PocketBaseDatabase.instance.ref(_notifBroadcastPath);
-  DatabaseReference get _notifHistoryRef => PocketBaseDatabase.instance.ref(_notifHistoryPath);
+  DatabaseReference get _playlistRef => LocalDatabase.instance.ref(_playlistPath);
+  DatabaseReference get _groupsRef => LocalDatabase.instance.ref(_groupsPath);
+  DatabaseReference get _announcementRef => LocalDatabase.instance.ref(_announcementPath);
+  DatabaseReference get _notifBroadcastRef => LocalDatabase.instance.ref(_notifBroadcastPath);
+  DatabaseReference get _notifHistoryRef => LocalDatabase.instance.ref(_notifHistoryPath);
 
   @override
   void initState() {
     super.initState();
-    _isAuthenticated = AuthService.isAdmin;
+    // Local session flag: a previous sign-in survives an app restart.
+    _isAuthenticated = AuthService.isAdminSync();
+    _usernameController.text = AuthService.ownerUsername;
     _tabController = TabController(length: 9, vsync: this);
     _channelGroupController.text = 'Live TV';
     _channelSearchController.addListener(() {
@@ -265,9 +267,9 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
                         ),
                         const SizedBox(height: 40),
                         _buildGlassTextField(
-                          controller: _emailController,
-                          label: 'Admin Email',
-                          icon: Icons.alternate_email_rounded,
+                          controller: _usernameController,
+                          label: 'Username',
+                          icon: Icons.person_rounded,
                         ),
                         const SizedBox(height: 16),
                         _buildGlassTextField(
@@ -299,24 +301,17 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
                           isLoading: _isAuthenticating,
                         ),
                         const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            const Expanded(child: Divider(color: Colors.white10)),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 16),
-                              child: Text('OR', style: TextStyle(color: Colors.white.withValues(alpha: 0.3), fontSize: 10, fontWeight: FontWeight.bold)),
-                            ),
-                            const Expanded(child: Divider(color: Colors.white10)),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        _buildGoogleButton(),
-                        const SizedBox(height: 24),
-                        TextButton(
+                        TextButton.icon(
                           onPressed: () => Navigator.pop(context),
-                          child: Text(
-                            'CANCEL & EXIT', 
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.4), letterSpacing: 1, fontSize: 11, fontWeight: FontWeight.bold),
+                          icon: Icon(Icons.logout_rounded,
+                              size: 16, color: Colors.white.withValues(alpha: 0.4)),
+                          label: Text(
+                            'CANCEL & EXIT',
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.4),
+                                letterSpacing: 1,
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold),
                           ),
                         ),
                       ],
@@ -384,24 +379,15 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     );
   }
 
-  Widget _buildGoogleButton() {
-    return OutlinedButton(
-      onPressed: _isAuthenticating ? null : _performGoogleAuth,
-      style: OutlinedButton.styleFrom(
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        foregroundColor: Colors.white,
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.g_mobiledata_rounded, color: Colors.white, size: 28),
-          const SizedBox(width: 8),
-          const Text('SIGN IN WITH GOOGLE', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.5, fontSize: 13)),
-        ],
-      ),
-    );
+  /// Signs the owner out and returns to the login shield.
+  Future<void> _performSignOut() async {
+    await AuthService.signOut();
+    if (!mounted) return;
+    setState(() {
+      _isAuthenticated = false;
+      _authError = null;
+    });
+    _snack('Signed out');
   }
 
   Widget _glassContainer({required Widget child, required BorderRadius borderRadius, double blur = 12}) {
@@ -422,10 +408,10 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
   }
 
   Future<void> _performAuth() async {
-    final email = _emailController.text.trim();
+    final username = _usernameController.text.trim();
     final pass = _passwordController.text.trim();
-    if (email.isEmpty || pass.isEmpty) {
-      setState(() => _authError = 'Enter both email and password');
+    if (username.isEmpty || pass.isEmpty) {
+      setState(() => _authError = 'Enter both username and password');
       return;
     }
 
@@ -435,46 +421,26 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     });
 
     try {
-      await AuthService.signIn(email, pass);
+      await AuthService.signIn(username, pass);
       setState(() {
         _isAuthenticating = false;
         _isAuthenticated = true;
       });
-      _snack('Authenticated as Owner');
+      _snack('Signed in as ${AuthService.ownerUsername}');
+    } on AuthException catch (e) {
+      setState(() {
+        _isAuthenticating = false;
+        _authError = e.message;
+      });
     } catch (e) {
       setState(() {
         _isAuthenticating = false;
-        _authError = 'Shield Check Failed: $e';
+        _authError = 'Sign-in failed: $e';
       });
     }
   }
 
-  Future<void> _performGoogleAuth() async {
-    setState(() {
-      _isAuthenticating = true;
-      _authError = null;
-    });
-
-    try {
-      final cred = await AuthService.signInWithGoogle();
-      if (cred == null) {
-        // User cancelled
-        setState(() => _isAuthenticating = false);
-        return;
-      }
-      setState(() {
-        _isAuthenticating = false;
-        _isAuthenticated = true;
-      });
-      _snack('Authenticated as Owner (Google)');
-    } catch (e) {
-      setState(() {
-        _isAuthenticating = false;
-        _authError = 'Shield Check Failed (Google): $e';
-      });
-    }
-  }
-
+  /// Floating toast used across every admin tab.
   void _snack(String msg, {bool error = false}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -704,6 +670,12 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
                       letterSpacing: 1.5,
                     ),
                   ),
+                ),
+                // Sign out: clears the local session and shows the shield again.
+                IconButton(
+                  tooltip: 'Sign out',
+                  icon: const Icon(Icons.logout_rounded, color: Colors.white70, size: 20),
+                  onPressed: _performSignOut,
                 ),
               ],
             ),
@@ -995,7 +967,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     );
   }
 
-  DatabaseReference get _updateRef => PocketBaseDatabase.instance.ref('sync/global/updateManager');
+  DatabaseReference get _updateRef => LocalDatabase.instance.ref('sync/global/updateManager');
 
 }
 

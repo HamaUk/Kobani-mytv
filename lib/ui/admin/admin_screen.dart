@@ -35,7 +35,6 @@ part 'tabs/admin_update_tab.dart';
 part 'tabs/admin_analytics_tab.dart';
 
 enum _PublishShelf { liveTv, movies, custom }
-enum _LoginDuration { day, week, month, year, never }
 
 class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
@@ -52,7 +51,6 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
 
   static const _playlistPath = 'sync/global/managedPlaylist';
   static const _groupsPath = 'sync/global/channelGroups';
-  static const _loginCodesPath = 'sync/global/loginCodes';
   static const _announcementPath = 'sync/global/announcement';
   static const _notifBroadcastPath = 'sync/global/notifications/broadcast';
   static const _notifHistoryPath = 'sync/global/notifications/history';
@@ -73,7 +71,6 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
   final _channelDrmSchemeController = TextEditingController();
   final _channelDrmLicenseController = TextEditingController();
   final _newGroupController = TextEditingController();
-  final _newLoginCodeController = TextEditingController();
   final _channelSearchController = TextEditingController();
   final _movieSearchController = TextEditingController();
   bool _isFeaturedAdmin = false;
@@ -127,11 +124,8 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
 
   // Health checker state
 
-  _LoginDuration _selectedLoginDuration = _LoginDuration.month;
-
   DatabaseReference get _playlistRef => PocketBaseDatabase.instance.ref(_playlistPath);
   DatabaseReference get _groupsRef => PocketBaseDatabase.instance.ref(_groupsPath);
-  DatabaseReference get _loginCodesRef => PocketBaseDatabase.instance.ref(_loginCodesPath);
   DatabaseReference get _announcementRef => PocketBaseDatabase.instance.ref(_announcementPath);
   DatabaseReference get _notifBroadcastRef => PocketBaseDatabase.instance.ref(_notifBroadcastPath);
   DatabaseReference get _notifHistoryRef => PocketBaseDatabase.instance.ref(_notifHistoryPath);
@@ -168,7 +162,6 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     _channelDrmSchemeController.dispose();
     _channelDrmLicenseController.dispose();
     _newGroupController.dispose();
-    _newLoginCodeController.dispose();
     _channelSearchController.dispose();
     _importUrlController.dispose();
     _xtreamServerController.dispose();
@@ -581,48 +574,6 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     _snack('Stream URL copied');
   }
 
-  bool _isCodeExpired(dynamic expiresAt) {
-    if (expiresAt == null) return false;
-    try {
-      final dt = DateTime.parse('$expiresAt');
-      return DateTime.now().toUtc().isAfter(dt);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  Widget _durationChip(String label, _LoginDuration duration) {
-    final selected = _selectedLoginDuration == duration;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label, style: const TextStyle(fontSize: 11)),
-        selected: selected,
-        onSelected: (val) {
-          if (val) setState(() => _selectedLoginDuration = duration);
-        },
-        selectedColor: Theme.of(context).primaryColor.withValues(alpha: 0.35),
-      ),
-    );
-  }
-
-  String _formatExpiry(dynamic expiresAt) {
-    if (expiresAt == null) return 'Never expires';
-    try {
-      final dt = DateTime.parse('$expiresAt').toLocal();
-      final now = DateTime.now();
-      final diff = dt.difference(now);
-      if (diff.isNegative) return 'EXPIRED';
-
-      final y = dt.year;
-      final m = dt.month;
-      final d = dt.day;
-      return 'Expires: $y-$m-$d';
-    } catch (_) {
-      return 'Invalid date';
-    }
-  }
-
   List<Map<String, String>> _parseM3u(String content) {
     final lines = content.split('\n');
     final channels = <Map<String, String>>[];
@@ -773,7 +724,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
                 Tab(text: 'MOVIES'),
                 Tab(text: 'PUBLISH'),
                 Tab(text: 'IMPORT'),
-                Tab(text: 'ACCESS'),
+                Tab(text: 'GROUPS'),
                 Tab(text: 'BROADCAST'),
                 Tab(text: 'UPDATE'),
                 Tab(text: 'ANALYTICS'),

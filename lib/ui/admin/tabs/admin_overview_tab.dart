@@ -42,151 +42,126 @@ extension _AdminOverviewTabExt on _AdminScreenState {
                     if (gv is Map) gCount = gv.length;
                   }
 
-                  return StreamBuilder<DatabaseEvent>(
-                    stream: _loginCodesRef.onValue,
-                    builder: (context, snapC) {
-                      int cCount = 0;
-                      int activeCodes = 0;
-                      if (snapC.hasData) {
-                        final cv = snapC.data?.snapshot.value;
-                        if (cv is Map) {
-                          cCount = cv.length;
-                          for (final v in cv.values) {
-                            if (v is Map && v['active'] != false) activeCodes++;
-                          }
-                        }
-                      }
-
-                      return Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 12,
                         children: [
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              _statTile(
-                                icon: Icons.live_tv_rounded,
-                                label: 'Channels',
-                                value: '${channels.length}',
-                                color: Theme.of(context).primaryColor,
-                              ),
-                              _statTile(
-                                icon: Icons.folder_special_rounded,
-                                label: 'Groups',
-                                value: '$gCount',
-                                color: AppTheme.accentTeal,
-                              ),
-                              _statTile(
-                                icon: Icons.vpn_key_rounded,
-                                label: 'Access codes',
-                                value: '$activeCodes / $cCount',
-                                color: AppTheme.primaryBlue,
-                              ),
-                            ],
+                          _statTile(
+                            icon: Icons.live_tv_rounded,
+                            label: 'Channels',
+                            value: '${channels.length}',
+                            color: Theme.of(context).primaryColor,
                           ),
-                          const SizedBox(height: 28),
-                          _card(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Quick paths', style: Theme.of(context).textTheme.titleMedium),
-                                const SizedBox(height: 10),
-                                 _monoPath(_AdminScreenState._playlistPath),
-                                _monoPath(_AdminScreenState._groupsPath),
-                                _monoPath(_AdminScreenState._loginCodesPath),
-                                _monoPath(_AdminScreenState._announcementPath),
-                              ],
-                            ),
+                          _statTile(
+                            icon: Icons.folder_special_rounded,
+                            label: 'Groups',
+                            value: '$gCount',
+                            color: AppTheme.accentTeal,
                           ),
-                          const SizedBox(height: 20),
-                          _card(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text('Shortcuts', style: Theme.of(context).textTheme.titleMedium),
-                                const SizedBox(height: 16),
-                                FilledButton.icon(
-                                  onPressed: () => _tabController.animateTo(3),
-                                  icon: const Icon(Icons.publish_rounded),
-                                  label: const Text('Add new content'),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: () => _tabController.animateTo(1),
-                                  icon: const Icon(Icons.manage_search_rounded),
-                                  label: const Text('Browse & search channels'),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: () => _tabController.animateTo(4),
-                                  icon: const Icon(Icons.file_download_rounded),
-                                  label: const Text('Import M3U / Xtream'),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: () => _tabController.animateTo(6),
-                                  icon: const Icon(Icons.campaign_rounded),
-                                  label: const Text('Announcements & Broadcasts'),
-                                ),
-                                const SizedBox(height: 10),
-                                OutlinedButton.icon(
-                                  onPressed: () => _tabController.animateTo(5),
-                                  icon: const Icon(Icons.key_rounded),
-                                  label: const Text('Groups & login codes'),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          _card(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('Backup & restore', style: Theme.of(context).textTheme.titleMedium),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Export saves every channel (including Movies tab items) and saved groups '
-                                  'to a JSON file. Use Import to restore them if Firebase data is lost. '
-                                  'Login codes are not included.',
-                                  style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.5)),
-                                ),
-                                const SizedBox(height: 16),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: FilledButton.icon(
-                                        onPressed: _backupBusy ? null : _exportLibraryBackup,
-                                        icon: _backupBusy
-                                            ? const SizedBox(
-                                                width: 18,
-                                                height: 18,
-                                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
-                                              )
-                                            : const Icon(Icons.save_alt_rounded),
-                                        label: const Text('Export library'),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: _backupBusy ? null : _importLibraryBackup,
-                                        icon: const Icon(Icons.upload_file_rounded),
-                                        label: const Text('Import library'),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 28),
-                          _buildFeaturedManager(channels),
                         ],
-                      );
-                    },
+                      ),
+                      const SizedBox(height: 28),
+                      _card(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Quick paths', style: Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(height: 10),
+                             _monoPath(_AdminScreenState._playlistPath),
+                            _monoPath(_AdminScreenState._groupsPath),
+                            _monoPath(_AdminScreenState._announcementPath),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      _card(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('Shortcuts', style: Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(height: 16),
+                            FilledButton.icon(
+                              onPressed: () => _tabController.animateTo(3),
+                              icon: const Icon(Icons.publish_rounded),
+                              label: const Text('Add new content'),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: () => _tabController.animateTo(1),
+                              icon: const Icon(Icons.manage_search_rounded),
+                              label: const Text('Browse & search channels'),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: () => _tabController.animateTo(4),
+                              icon: const Icon(Icons.file_download_rounded),
+                              label: const Text('Import M3U / Xtream'),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: () => _tabController.animateTo(6),
+                              icon: const Icon(Icons.campaign_rounded),
+                              label: const Text('Announcements & Broadcasts'),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: () => _tabController.animateTo(5),
+                              icon: const Icon(Icons.folder_special_rounded),
+                              label: const Text('Groups'),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      _card(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Backup & restore', style: Theme.of(context).textTheme.titleMedium),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Export saves every channel (including Movies tab items) and saved groups '
+                              'to a JSON file. Use Import to restore them if Firebase data is lost.',
+                              style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.5)),
+                            ),
+                            const SizedBox(height: 16),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton.icon(
+                                    onPressed: _backupBusy ? null : _exportLibraryBackup,
+                                    icon: _backupBusy
+                                        ? const SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                                          )
+                                        : const Icon(Icons.save_alt_rounded),
+                                    label: const Text('Export library'),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: _backupBusy ? null : _importLibraryBackup,
+                                    icon: const Icon(Icons.upload_file_rounded),
+                                    label: const Text('Import library'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      _buildFeaturedManager(channels),
+                    ],
                   );
                 },
               );
@@ -330,7 +305,6 @@ extension _AdminOverviewTabExt on _AdminScreenState {
               content: const Text(
                 'This replaces ALL channels in managedPlaylist and ALL saved channel groups '
                 'with the contents of the backup file.\n\n'
-                'Login codes are NOT changed.\n\n'
                 'Continue?',
               ),
               actions: [

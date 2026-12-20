@@ -199,7 +199,7 @@ extension _AdminChannelsTabExt on _AdminScreenState {
                               child: ActionChip(
                                 label: const Text('Manage Groups'),
                                 avatar: const Icon(Icons.sort_rounded, size: 16),
-                                onPressed: () => _tabController.animateTo(5), // 5 is ACCESS tab
+                                onPressed: () => _tabController.animateTo(5), // 5 is GROUPS tab
                                 backgroundColor: AppTheme.accentTeal.withValues(alpha: 0.1),
                                 side: BorderSide(color: AppTheme.accentTeal.withValues(alpha: 0.3)),
                               ),

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+// `startWith` on Stream comes from rxdart — getDashboardDataStream uses it.
+import 'package:rxdart/rxdart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final analyticsServiceProvider = Provider((ref) => AnalyticsService());

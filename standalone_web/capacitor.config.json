@@ -1,0 +1,6 @@
+{
+  "appId": "com.optictv.standalone",
+  "appName": "OpticTV Admin",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}

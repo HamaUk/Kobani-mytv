@@ -59,6 +59,12 @@ class NativeExoPlayer(
     private var textureEntry: TextureRegistry.SurfaceTextureEntry? = null
     private var surface: Surface? = null
 
+    /** Off-main-thread worker for the MyTV link refresh (see open()). */
+    private val ioExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /** Bumped on every open() so a slow link refresh cannot replace a newer channel. */
+    private var openGeneration = 0
+
     /** The Flutter texture ID — Dart reads this to create Texture(textureId) */
     var textureId: Long = -1
         private set
@@ -355,7 +361,43 @@ class NativeExoPlayer(
                 }
             }
         }
-        
+
+        // MyTV live links embed a session token that the stream hosts reject once
+        // it goes stale (HTTP 406 "Rejected SessionID"). Swap in the token the
+        // backend issues right now; if it cannot be reached the original URL is
+        // used as before. This is a network call, so it runs off the main thread
+        // and re-enters openResolved() once the link is known.
+        // Bumped for every open() so a slow resolution can never override a
+        // channel the user picked after it.
+        val generation = ++openGeneration
+        if (!MyTvLinks.looksLikeMyTvLink(finalUrl)) {
+            openResolved(finalUrl, finalDrmScheme, finalDrmLicense)
+            return
+        }
+
+        val pendingUrl = finalUrl
+        val pendingScheme = finalDrmScheme
+        val pendingLicense = finalDrmLicense
+        ioExecutor.execute {
+            val resolved = try {
+                MyTvLinks.resolve(pendingUrl)
+            } catch (e: Exception) {
+                android.util.Log.w("NativeExoPlayer", "MyTV link refresh failed: ${e.message}")
+                pendingUrl
+            }
+            handler.post {
+                // A newer open() arrived while we were resolving — drop this one
+                // so a stale channel can never replace the one the user picked.
+                if (generation != openGeneration) return@post
+                openResolved(resolved, pendingScheme, pendingLicense)
+            }
+        }
+    }
+
+    /** Builds the MediaItem for [finalUrl] and hands it to ExoPlayer. */
+    private fun openResolved(finalUrl: String, finalDrmScheme: String?, finalDrmLicense: String?) {
+        if (isDisposed) return
+
         val builder = MediaItem.Builder().setUri(finalUrl)
         
         if (finalUrl.contains("m3u8", ignoreCase = true)) {
@@ -448,6 +490,8 @@ class NativeExoPlayer(
 
     fun dispose() {
         isDisposed = true // Bug 6 fix: signals polling loop to stop immediately
+        openGeneration++ // cancel any MyTV link refresh still in flight
+        ioExecutor.shutdownNow()
         handler.removeCallbacksAndMessages(null)
         player.removeListener(this)
         player.setVideoSurface(null)
@@ -502,6 +546,9 @@ class NativeExoPlayer(
     }
 
     override fun onPlayerError(error: PlaybackException) {
+        // A MyTV token that expired mid-playback needs a fresh one: drop the
+        // cached index so the retry the UI triggers resolves a new link.
+        MyTvLinks.invalidate()
         sendEvent("onError", error.message ?: "Unknown playback error")
     }
 

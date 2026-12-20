@@ -1582,7 +1582,10 @@ private fun MultiViewPlayerTile(
 
             // Resolve dynamic/redirected URLs
             finalUrl = withContext(Dispatchers.IO) {
-                StreamResolver.resolveIfNeeded(finalUrl, userAgent)
+                // Bundled MyTV links carry a session token the stream hosts
+                // reject once it is stale — swap in a fresh one first.
+                val withFreshToken = com.kobani4k.player.MyTvLinks.resolve(finalUrl)
+                StreamResolver.resolveIfNeeded(withFreshToken, userAgent)
             }
 
             val streamUri = Uri.parse(finalUrl)

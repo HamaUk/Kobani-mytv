@@ -72,6 +72,7 @@ import com.kobani4k.app.tv.ui.theme.kobaniFocus
 import androidx.compose.foundation.clickable
 import com.kobani4k.app.tv.ui.theme.kobaniCardColors
 import com.kobani4k.player.StreamResolver
+import com.kobani4k.player.MyTvLinks
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -185,6 +186,9 @@ fun PlayerScreen(
     var isPlayingState by remember { mutableStateOf(true) }
     var retryCount     by remember { mutableStateOf(0) }
     var streamFailed   by remember { mutableStateOf(false) }
+    // Bumped on every retry so the stream effect re-runs and resolves a fresh
+    // MyTV token instead of re-opening the expired URL.
+    var retryTrigger   by remember { mutableStateOf(0) }
 
     // ── UI visibility ──
     var showZapList  by remember { mutableStateOf(false) }
@@ -395,12 +399,18 @@ fun PlayerScreen(
         }
     }
 
-    // Load / switch stream — stops the old one cleanly before preparing new
+    // A real channel/server change resets the retry budget. Kept separate from
+    // the stream effect below: that one also re-runs on retryTrigger, and
+    // resetting retryCount there would make the error backoff loop forever.
     LaunchedEffect(currentStreamUrl, activeServerIndex) {
+        retryCount = 0
+    }
+
+    // Load / switch stream — stops the old one cleanly before preparing new
+    LaunchedEffect(currentStreamUrl, activeServerIndex, retryTrigger) {
         if (validServers.isEmpty()) return@LaunchedEffect
         if (activeServerIndex >= validServers.size) activeServerIndex = 0
         val playUrl = validServers[activeServerIndex].second
-        retryCount = 0
         streamFailed = false
         isBuffering = true
         exoPlayer.stop()
@@ -431,6 +441,10 @@ fun PlayerScreen(
                 }
             }
             val userAgent = ch?.userAgent ?: "SmartIPTV"
+            // Bundled MyTV links carry a session token the stream hosts reject
+            // once it is stale (HTTP 406). Resolve the token the backend issues
+            // right now; falls back to the bundled URL when offline.
+            finalUrl = MyTvLinks.resolveSuspend(finalUrl)
             finalUrl = StreamResolver.resolveIfNeeded(finalUrl, userAgent)
 
             val builder = MediaItem.Builder().setUri(finalUrl)
@@ -548,16 +562,8 @@ fun PlayerScreen(
                         retryCount++
                         scope.launch {
                             delay(2_000L * retryCount)
-                            try {
-                                val currentItem = exoPlayer.currentMediaItem
-                                if (currentItem != null) {
-                                    exoPlayer.stop()
-                                    exoPlayer.clearMediaItems()
-                                    exoPlayer.setMediaItem(currentItem)
-                                    exoPlayer.prepare()
-                                    exoPlayer.play()
-                                }
-                            } catch (_: Exception) {}
+                            // re-run the stream effect so a fresh MyTV token is resolved
+                            retryTrigger++
                         }
                     } else {
                         if (activeServerIndex + 1 < validServers.size) {
@@ -570,21 +576,16 @@ fun PlayerScreen(
             }
             override fun onPlayerError(error: PlaybackException) {
                 isBuffering = false
+                // Most MyTV failures are an expired session token — drop the
+                // cached link set so the retry resolves a fresh one.
+                MyTvLinks.invalidate()
                 // Network / codec error → full reload with backoff
                 if (retryCount < 3) {
                     retryCount++
                     scope.launch {
                         delay(3_000L * retryCount)
-                        try {
-                            val currentItem = exoPlayer.currentMediaItem
-                            if (currentItem != null) {
-                                exoPlayer.stop()
-                                exoPlayer.clearMediaItems()
-                                exoPlayer.setMediaItem(currentItem)
-                                exoPlayer.prepare()
-                                exoPlayer.play()
-                            }
-                        } catch (_: Exception) {}
+                        // re-run the stream effect so a fresh MyTV token is resolved
+                        retryTrigger++
                     }
                 } else {
                     if (activeServerIndex + 1 < validServers.size) {

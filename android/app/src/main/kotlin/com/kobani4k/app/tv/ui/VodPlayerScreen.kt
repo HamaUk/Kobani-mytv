@@ -154,7 +154,11 @@ fun VodPlayerScreen(
         exoPlayer.stop()
         exoPlayer.clearMediaItems()
         
-        val finalUrl = StreamResolver.resolveIfNeeded(streamUrl)
+        // Movies are plain .mp4 URLs (no token), but a VOD row that happens to
+        // point at a MyTV session link still gets a fresh one here.
+        val finalUrl = com.kobani4k.player.MyTvLinks.resolveSuspend(
+            StreamResolver.resolveIfNeeded(streamUrl)
+        )
         
         val builder = MediaItem.Builder().setUri(finalUrl)
 

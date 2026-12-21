@@ -3,6 +3,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme.dart';
 
+/// How much the player buffers before it starts.
+///
+/// Read by the native ExoPlayer ([NativeExoPlayer.buildPlayer]) when the
+/// process starts, so a change takes effect after the app is reopened — the
+/// same behaviour the reference settings screen describes.
+enum BufferLevel { low, normal, high }
+
 /// Persisted user preferences (read by [SettingsScreen] and [PlayerScreen]).
 class AppSettingsData {
   final bool keepScreenOnWhilePlaying;
@@ -17,6 +24,32 @@ class AppSettingsData {
   final bool dataSaverMode;
   final bool hardwareAcceleration;
 
+  // ── Playback / interface extras ──────────────────────────────────────────
+  /// ExoPlayer buffer size — see [BufferLevel].
+  final BufferLevel bufferLevel;
+
+  /// Seconds the on-screen channel info panel stays up before it hides.
+  final int infoCardSeconds;
+
+  /// Use a 12-hour clock instead of 24-hour.
+  final bool clock12h;
+
+  /// Draw the resolution badge (HD / FHD / 4K) on channel cards.
+  final bool showResolutionBadge;
+
+  /// Pressing Back twice on the dashboard exits the app instead of doing
+  /// nothing.
+  final bool doubleBackToExit;
+
+  /// Reopen the channel that was playing last time the app started.
+  final bool resumeLastChannel;
+
+  /// Ask "still watching?" after a long idle stretch of playback.
+  final bool stillWatching;
+
+  /// Preferred audio track language: `auto`, `ar`, `en` or `ku`.
+  final String audioLanguage;
+
   const AppSettingsData({
     this.keepScreenOnWhilePlaying = true,
     this.videoFit = BoxFit.fill,
@@ -29,6 +62,14 @@ class AppSettingsData {
     this.subtitleBgColor = 0x73000000, // 45% Black
     this.dataSaverMode = false,
     this.hardwareAcceleration = true,
+    this.bufferLevel = BufferLevel.normal,
+    this.infoCardSeconds = 5,
+    this.clock12h = false,
+    this.showResolutionBadge = true,
+    this.doubleBackToExit = true,
+    this.resumeLastChannel = false,
+    this.stillWatching = false,
+    this.audioLanguage = 'auto',
   });
 
   static Future<AppSettingsData> load() async {
@@ -46,6 +87,14 @@ class AppSettingsData {
       subtitleBgColor: p.getInt(_kSubtitleBgColor) ?? 0x73000000,
       dataSaverMode: p.getBool(_kDataSaverMode) ?? false,
       hardwareAcceleration: p.getBool(_kHardwareAcceleration) ?? true,
+      bufferLevel: _decodeBufferLevel(p.getString(_kBufferLevel)),
+      infoCardSeconds: (p.getInt(_kInfoCardSeconds) ?? 5).clamp(1, 30),
+      clock12h: p.getBool(_kClock12h) ?? false,
+      showResolutionBadge: p.getBool(_kResolutionBadge) ?? true,
+      doubleBackToExit: p.getBool(_kDoubleBackExit) ?? true,
+      resumeLastChannel: p.getBool(_kResumeLastChannel) ?? false,
+      stillWatching: p.getBool(_kStillWatching) ?? false,
+      audioLanguage: _decodeAudioLanguage(p.getString(_kAudioLanguage)),
     );
   }
 
@@ -62,6 +111,14 @@ class AppSettingsData {
     await p.setInt(_kSubtitleBgColor, subtitleBgColor);
     await p.setBool(_kDataSaverMode, dataSaverMode);
     await p.setBool(_kHardwareAcceleration, hardwareAcceleration);
+    await p.setString(_kBufferLevel, bufferLevel.name);
+    await p.setInt(_kInfoCardSeconds, infoCardSeconds);
+    await p.setBool(_kClock12h, clock12h);
+    await p.setBool(_kResolutionBadge, showResolutionBadge);
+    await p.setBool(_kDoubleBackExit, doubleBackToExit);
+    await p.setBool(_kResumeLastChannel, resumeLastChannel);
+    await p.setBool(_kStillWatching, stillWatching);
+    await p.setString(_kAudioLanguage, audioLanguage);
   }
 
   AppSettingsData copyWith({
@@ -76,6 +133,14 @@ class AppSettingsData {
     int? subtitleBgColor,
     bool? dataSaverMode,
     bool? hardwareAcceleration,
+    BufferLevel? bufferLevel,
+    int? infoCardSeconds,
+    bool? clock12h,
+    bool? showResolutionBadge,
+    bool? doubleBackToExit,
+    bool? resumeLastChannel,
+    bool? stillWatching,
+    String? audioLanguage,
   }) {
     return AppSettingsData(
       keepScreenOnWhilePlaying: keepScreenOnWhilePlaying ?? this.keepScreenOnWhilePlaying,
@@ -89,6 +154,14 @@ class AppSettingsData {
       subtitleBgColor: subtitleBgColor ?? this.subtitleBgColor,
       dataSaverMode: dataSaverMode ?? this.dataSaverMode,
       hardwareAcceleration: hardwareAcceleration ?? this.hardwareAcceleration,
+      bufferLevel: bufferLevel ?? this.bufferLevel,
+      infoCardSeconds: infoCardSeconds ?? this.infoCardSeconds,
+      clock12h: clock12h ?? this.clock12h,
+      showResolutionBadge: showResolutionBadge ?? this.showResolutionBadge,
+      doubleBackToExit: doubleBackToExit ?? this.doubleBackToExit,
+      resumeLastChannel: resumeLastChannel ?? this.resumeLastChannel,
+      stillWatching: stillWatching ?? this.stillWatching,
+      audioLanguage: audioLanguage ?? this.audioLanguage,
     );
   }
 
@@ -125,6 +198,21 @@ class AppSettingsData {
     );
   }
 
+  static BufferLevel _decodeBufferLevel(String? raw) {
+    return switch (raw) {
+      'low' => BufferLevel.low,
+      'high' => BufferLevel.high,
+      _ => BufferLevel.normal,
+    };
+  }
+
+  static String _decodeAudioLanguage(String? raw) {
+    return switch (raw) {
+      'ar' || 'en' || 'ku' => raw!,
+      _ => 'auto',
+    };
+  }
+
   static String labelForFit(BoxFit fit) {
     return switch (fit) {
       BoxFit.contain => 'Contain (letterbox)',
@@ -149,3 +237,11 @@ const _kSubtitleColor = 'settings_subtitle_color';
 const _kSubtitleBgColor = 'settings_subtitle_bg_color';
 const _kDataSaverMode = 'settings_data_saver_mode';
 const _kHardwareAcceleration = 'settings_hardware_acceleration';
+const _kBufferLevel = 'settings_buffer_level';
+const _kInfoCardSeconds = 'settings_info_card_seconds';
+const _kClock12h = 'settings_clock_12h';
+const _kResolutionBadge = 'settings_resolution_badge';
+const _kDoubleBackExit = 'settings_double_back_exit';
+const _kResumeLastChannel = 'settings_resume_last_channel';
+const _kStillWatching = 'settings_still_watching';
+const _kAudioLanguage = 'settings_audio_language';

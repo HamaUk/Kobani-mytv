@@ -202,6 +202,20 @@ class OpticPlayer with WidgetsBindingObserver {
     await _channel.invokeMethod('setMaxResolution', {'maxHeight': maxHeight});
   }
 
+  /// Preferred audio track language — `auto`, `ar`, `en` or `ku`.
+  ///
+  /// The native side maps these to ISO-639 codes (`ara`, `eng`, `kur`) and
+  /// picks the matching audio group; `auto` clears the preference and lets
+  /// ExoPlayer choose. Takes effect on the next `open()`.
+  Future<void> setAudioLanguage(String language) async {
+    if (_disposed) return;
+    try {
+      await _channel.invokeMethod('setAudioLanguage', {'language': language});
+    } catch (_) {
+      // Older native builds do not expose the method — keep playing.
+    }
+  }
+
   Future<void> dispose() async {
     WidgetsBinding.instance.removeObserver(this);
     if (_disposed) return;

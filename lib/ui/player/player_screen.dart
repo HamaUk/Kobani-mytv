@@ -185,7 +185,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
   void _onPanelChanged() {
     _panelTimer?.cancel();
     if (_activePanel.value != _TvPanelType.none) {
-      _panelTimer = Timer(const Duration(seconds: 5), () {
+      // Duration comes from the "Channel info card duration" preference.
+      _panelTimer = Timer(Duration(seconds: _settings.infoCardSeconds), () {
         if (mounted && _activePanel.value != _TvPanelType.none) {
           setState(() {
             _reversePanelTransition = true;
@@ -222,6 +223,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     if (!mounted) return;
     setState(() => _settings = s);
     _ensureClockTimer();
+    _startIdleGuard();
     await _initPlayer();
   }
 
@@ -255,6 +257,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     final p = OpticPlayer();
     _player = p;
     await p.setMaxResolution(1080);
+    // Preferred audio track, from the "Default audio language" preference.
+    await p.setAudioLanguage(_settings.audioLanguage);
 
     _subscriptions.add(p.stream.volume.listen((v) {
       if (mounted && v > 0 && _muted) setState(() => _muted = false);
@@ -362,6 +366,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     WakelockPlus.disable();
     _clockTimer?.cancel();
+    _idleTimer?.cancel();
     _bufferingOverlayTimer?.cancel();
     _fullscreenOverlayTimer?.cancel();
     for (final s in _subscriptions) {
@@ -576,7 +581,96 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
   }
 
   Future<void> _playPause() async {
+    _noteUserActivity();
     await _player?.playOrPause();
+  }
+
+  // ── "Still watching?" idle guard ────────────────────────────────────────
+  /// How long playback may run with no button pressed before we ask.
+  static const Duration _idlePromptAfter = Duration(hours: 4);
+
+  /// How long the dialog waits before it stops playback on its own.
+  static const Duration _idlePromptGrace = Duration(minutes: 1);
+
+  Timer? _idleTimer;
+  bool _idlePromptOpen = false;
+
+  /// When the viewer last touched a control. The periodic [_idleTimer] tick
+  /// compares against this, so any interaction anywhere resets the countdown
+  /// without every call site having to cancel and re-arm a timer.
+  DateTime _lastUserActivity = DateTime.now();
+
+  /// Starts the idle guard, replacing any ticker already running. Called when
+  /// the player opens and whenever the preference changes, so switching
+  /// "Still watching?" on takes effect without restarting playback.
+  void _startIdleGuard() {
+    _lastUserActivity = DateTime.now();
+    _idleTimer?.cancel();
+    if (!_settings.stillWatching) return;
+
+    _idleTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (!mounted || _idlePromptOpen) return;
+      if (!_settings.stillWatching) return;
+      if (_player == null) return;
+      if (DateTime.now().difference(_lastUserActivity) < _idlePromptAfter) return;
+      _maybeShowStillWatching();
+    });
+  }
+
+  /// Marks a viewer interaction, pushing the prompt back.
+  void _noteUserActivity() {
+    _lastUserActivity = DateTime.now();
+  }
+
+  void _maybeShowStillWatching() {
+    if (!mounted || _idlePromptOpen) return;
+    _idlePromptOpen = true;
+
+    final s = AppStrings(ref.read(appLocaleProvider));
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        // Auto-stop after the grace period unless the viewer answers.
+        final autoStop = Timer(_idlePromptGrace, () {
+          if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+          _stopFromIdlePrompt();
+        });
+
+        return AlertDialog(
+          backgroundColor: const Color(0xFF141A22),
+          title: Text(s.stillWatchingTitle, style: const TextStyle(color: Colors.white)),
+          content: Text(s.stillWatchingBody, style: const TextStyle(color: Colors.white70)),
+          actions: [
+            TextButton(
+              onPressed: () {
+                autoStop.cancel();
+                Navigator.of(dialogContext).pop();
+                _stopFromIdlePrompt();
+              },
+              child: Text(s.stillWatchingNo, style: const TextStyle(color: Colors.white70)),
+            ),
+            FilledButton(
+              onPressed: () {
+                autoStop.cancel();
+                Navigator.of(dialogContext).pop();
+                _idlePromptOpen = false;
+                _noteUserActivity();
+              },
+              style: FilledButton.styleFrom(backgroundColor: _accent),
+              child: Text(s.stillWatchingYes, style: const TextStyle(color: Colors.black)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _stopFromIdlePrompt() {
+    _idlePromptOpen = false;
+    _idleTimer?.cancel();
+    _player?.stop();
+    if (mounted) Navigator.of(context).maybePop();
   }
 
   Future<void> _seekTo(Duration absolute) async {
@@ -614,7 +708,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
       ),
       body: SafeArea(
         left: true, right: true, bottom: !isLandscape, top: true,
-        child: isLandscape
+        // Any touch anywhere on the player counts as "still watching".
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _noteUserActivity(),
+          child: isLandscape
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -665,6 +763,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
                   ),
                 ],
               ),
+        ),
       ),
     );
   }
@@ -926,6 +1025,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
               if (mounted) {
                 final newSettings = await AppSettingsData.load();
                 setState(() => _settings = newSettings);
+                // Re-arm the idle guard: the toggle may just have been switched on.
+                _startIdleGuard();
               }
             },
             child: Container(

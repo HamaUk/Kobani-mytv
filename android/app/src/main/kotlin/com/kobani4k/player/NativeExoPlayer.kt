@@ -65,6 +65,40 @@ class NativeExoPlayer(
     /** Bumped on every open() so a slow link refresh cannot replace a newer channel. */
     private var openGeneration = 0
 
+    /**
+     * Preferred audio track language, written by Dart from
+     * `AppSettingsData.audioLanguage` (`auto` | `ar` | `en` | `ku`).
+     */
+    private var audioLanguage: String = "auto"
+
+    /**
+     * Applies [audioLanguage] to the player's track selection.
+     *
+     * `auto` clears the preference so ExoPlayer keeps its default choice.
+     * Otherwise the preference is matched against the audio group's language,
+     * which ExoPlayer reports as an ISO-639 code.
+     */
+    private fun applyAudioLanguage() {
+        val lang = audioLanguage
+        val params = player.trackSelectionParameters.buildUpon()
+
+        // Only the audio overrides are touched — the video size cap set by
+        // `setMaxResolution` lives on the same builder and must survive.
+        params.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+
+        if (lang != "auto") {
+            val iso = when (lang) {
+                "ar" -> "ara"
+                "en" -> "eng"
+                "ku" -> "kur"
+                else -> null
+            }
+            if (iso != null) params.setPreferredAudioLanguage(iso)
+        }
+
+        player.trackSelectionParameters = params.build()
+    }
+
     /** The Flutter texture ID — Dart reads this to create Texture(textureId) */
     var textureId: Long = -1
         private set
@@ -88,6 +122,37 @@ class NativeExoPlayer(
     }
 
     /**
+     * Reads the buffer preference written by Dart (`AppSettingsData.persist`).
+     *
+     * SharedPreferences stores Dart's `settings_buffer_level` under the
+     * `flutter.` prefix, so the raw value is one of `low`, `normal`, `high`.
+     * Anything else (first run, unreadable prefs) falls back to `normal`,
+     * which keeps the original 32s / 64s buffer.
+     */
+    private fun bufferLevel(): String {
+        return try {
+            context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+                .getString("flutter.settings_buffer_level", "normal") ?: "normal"
+        } catch (e: Exception) {
+            "normal"
+        }
+    }
+
+    /** Minimum buffer hold-back. Bigger = smoother on a weak connection. */
+    private fun bufferMinMs(): Int = when (bufferLevel()) {
+        "low" -> 15000
+        "high" -> 60000
+        else -> 32000
+    }
+
+    /** Maximum buffer ahead of the playhead. */
+    private fun bufferMaxMs(): Int = when (bufferLevel()) {
+        "low" -> 30000
+        "high" -> 120000
+        else -> 64000
+    }
+
+    /**
      * Builds the ExoPlayer with all Ghosten-level optimizations.
      */
     private fun buildPlayer(): ExoPlayer {
@@ -104,8 +169,8 @@ class NativeExoPlayer(
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                32000, // Min buffer 32s
-                64000, // Max buffer 64s
+                bufferMinMs(),
+                bufferMaxMs(),
                 2500,  // Buffer for playback to start 2.5s
                 5000   // Buffer for playback to resume 5s
             )
@@ -226,6 +291,11 @@ class NativeExoPlayer(
                 }
                 result.success(null)
             }
+            "setAudioLanguage" -> {
+                audioLanguage = call.argument<String>("language") ?: "auto"
+                applyAudioLanguage()
+                result.success(null)
+            }
             "getVideoSize" -> {
                 val w = player.videoSize.width
                 val h = player.videoSize.height
@@ -344,6 +414,10 @@ class NativeExoPlayer(
 
         // Set custom headers (Always set, so we clear previous channel's headers if empty)
         httpDataSourceFactory.setDefaultRequestProperties(headers)
+
+        // Re-apply the audio language preference: a new media source resets
+        // the track overrides that were set for the previous channel.
+        applyAudioLanguage()
 
         var finalUrl = decryptUrl(url)
         var finalDrmScheme = drmScheme

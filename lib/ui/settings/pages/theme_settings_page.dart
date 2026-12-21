@@ -58,13 +58,48 @@ class ThemeSettingsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 32),
           glassCard(
-            child: SwitchListTile(
-              title: Text(s.reduceMotionTitle, style: const TextStyle(color: Colors.white)),
-              subtitle: Text(s.reduceMotionSub, style: const TextStyle(color: Colors.white70)),
-              value: uiSettings.reduceMotion,
-              activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
-              activeThumbColor: Theme.of(context).primaryColor,
-              onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(reduceMotion: v)),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: Text(s.reduceMotionTitle, style: const TextStyle(color: Colors.white)),
+                  subtitle: Text(s.reduceMotionSub, style: const TextStyle(color: Colors.white70)),
+                  value: uiSettings.reduceMotion,
+                  activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
+                  activeThumbColor: Theme.of(context).primaryColor,
+                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(reduceMotion: v)),
+                ),
+                const Divider(color: Colors.white12, height: 1),
+                SwitchListTile(
+                  title: Text(s.clock12Title, style: const TextStyle(color: Colors.white)),
+                  subtitle: Text(s.clock12Sub, style: const TextStyle(color: Colors.white70)),
+                  value: uiSettings.clock12h,
+                  activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
+                  activeThumbColor: Theme.of(context).primaryColor,
+                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(clock12h: v)),
+                ),
+                const Divider(color: Colors.white12, height: 1),
+                SwitchListTile(
+                  title: Text(s.resolutionBadgeTitle, style: const TextStyle(color: Colors.white)),
+                  subtitle: Text(s.resolutionBadgeSub, style: const TextStyle(color: Colors.white70)),
+                  value: uiSettings.showResolutionBadge,
+                  activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
+                  activeThumbColor: Theme.of(context).primaryColor,
+                  onChanged: (v) => ref
+                      .read(appUiSettingsProvider.notifier)
+                      .apply(uiSettings.copyWith(showResolutionBadge: v)),
+                ),
+                const Divider(color: Colors.white12, height: 1),
+                SwitchListTile(
+                  title: Text(s.doubleBackTitle, style: const TextStyle(color: Colors.white)),
+                  subtitle: Text(s.doubleBackSub, style: const TextStyle(color: Colors.white70)),
+                  value: uiSettings.doubleBackToExit,
+                  activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
+                  activeThumbColor: Theme.of(context).primaryColor,
+                  onChanged: (v) => ref
+                      .read(appUiSettingsProvider.notifier)
+                      .apply(uiSettings.copyWith(doubleBackToExit: v)),
+                ),
+              ],
             ),
           ),
         ],

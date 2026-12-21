@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 
 import '../../core/theme.dart';
+import '../../core/time_and_quality.dart';
 import '../../widgets/channel_logo_image.dart';
 import '../../widgets/kobani_wordmark.dart';
 import '../../l10n/app_strings.dart';
@@ -108,6 +109,95 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     Future.microtask(() {
       ref.read(analyticsServiceProvider).trackAppOpen();
     });
+
+    // "Reopen the last channel on app start" — read once, after the first
+    // frame so a dialog/route can be pushed safely.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeResumeLastChannel());
+  }
+
+  // ── Resume last channel ──────────────────────────────────────────────────
+
+  static const _kLastChannelUrl = 'last_watched_channel_url';
+
+  /// Guards the resume flow so it runs once per process, not every time the
+  /// dashboard happens to be rebuilt (a locale change replaces the widget).
+  static bool _resumeAttempted = false;
+
+  /// Reopens whatever was playing before the app was closed, when the
+  /// `resumeLastChannel` preference is on. Runs at most once per launch.
+  Future<void> _maybeResumeLastChannel() async {
+    if (_resumeAttempted) return;
+    _resumeAttempted = true;
+
+    if (!mounted) return;
+    final settings = ref.read(appUiSettingsProvider).asData?.value;
+    if (settings == null || !settings.resumeLastChannel) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    final url = prefs.getString(_kLastChannelUrl);
+    if (url == null || url.isEmpty || !mounted) return;
+
+    // The catalogue may still be loading at the first frame.
+    List<Channel> channels;
+    try {
+      channels = await ref.read(channelsProvider.future);
+    } catch (_) {
+      return;
+    }
+    if (!mounted || channels.isEmpty) return;
+
+    final index = channels.indexWhere((c) => c.url == url);
+    if (index < 0) return;
+
+    // Give the dashboard a moment to settle before pushing the player.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (!mounted) return;
+    _openPlayer(channels, channels[index]);
+  }
+
+  /// Records the channel the viewer is on so the next launch can resume it.
+  Future<void> _rememberLastChannel(Channel channel) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kLastChannelUrl, channel.url);
+    } catch (_) {
+      // A failed write only costs the resume feature, never playback.
+    }
+  }
+
+  // ── Double back to exit ──────────────────────────────────────────────────
+
+  DateTime? _lastBackPress;
+
+  /// Back handling for the dashboard. With `doubleBackToExit` on, the first
+  /// press shows a hint and a second press within two seconds closes the app.
+  /// With it off, Back does nothing at all — the preference's own description
+  /// promises exactly that.
+  Future<void> _handleBackPress(bool didPop, Object? result) async {
+    if (didPop) return;
+
+    final settings = ref.read(appUiSettingsProvider).asData?.value ?? const AppSettingsData();
+    if (!settings.doubleBackToExit) return;
+
+    final now = DateTime.now();
+    final last = _lastBackPress;
+    if (last != null && now.difference(last) <= const Duration(seconds: 2)) {
+      _lastBackPress = null;
+      await SystemNavigator.pop();
+      return;
+    }
+
+    _lastBackPress = now;
+    if (!mounted) return;
+    final s = AppStrings(ref.read(appLocaleProvider));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(s.doubleBackHint),
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 
   @override
@@ -518,6 +608,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final uiLocale = ref.read(appLocaleProvider);
     final s = AppStrings(uiLocale);
 
+    // Remember the channel for the "reopen last channel" preference.
+    _rememberLastChannel(channel);
+
     if (_isMovieChannel(channel)) {
       // GO TO DESCRIPTION PAGE (Netflix style)
       Navigator.push(
@@ -606,52 +699,58 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
         final heroImage = _focusedChannel?.logo ?? (filtered.isNotEmpty ? filtered.first.logo : null);
 
-        return Scaffold(
-          backgroundColor: AppTheme.backgroundBlack,
-          body: DynamicBackground(
-            preset: settings.gradientPreset,
-            imageUrl: heroImage,
-            child: SafeArea(
-              // In landscape, respect left/right notch insets.
-              // In portrait, don't add bottom since the nav bar handles it.
-              bottom: false,
-              left: portrait ? true : true,
-              right: portrait ? true : true,
-              child: _buildDashboardShell(
-                context,
-                s,
-                16.0,
-                false,
-                // ── Movies tab: bundled MyTV catalogue ──────────────────
-                // Was `KurdfilmMoviesTab`, which pulled its list from
-                // app.kurdfilm.krd / beenar.net / movieskurdish.com and opened
-                // the films in a WebView. The movie rows now ship inside the
-                // APK (assets/catalogue/mytv_movies.dat) as ordinary Channels,
-                // so the tab reuses the app's own native movie library and
-                // player — no third-party sites, no WebView.
-                _navIndex == 1
-                    ? _buildMovieLibraryContent(context, s, channels, settings)
-                    : filtered.isEmpty
-                            ? _buildEmptyState(s)
-                            : _buildScrollableContent(
-                            context,
-                            s,
-                            filteredForNav,
-                            filtered,
-                            groups,
-                            settings,
-                            settings.reduceMotion ? 100 : 220,
-                            16.0,
-                            managedGroups,
-                            channels,
-                          ),
-                settings,
+        return PopScope(
+          // Back is handled here so the "Press Back twice to exit" preference
+          // can either close the app or do nothing at all.
+          canPop: false,
+          onPopInvokedWithResult: _handleBackPress,
+          child: Scaffold(
+            backgroundColor: AppTheme.backgroundBlack,
+            body: DynamicBackground(
+              preset: settings.gradientPreset,
+              imageUrl: heroImage,
+              child: SafeArea(
+                // In landscape, respect left/right notch insets.
+                // In portrait, don't add bottom since the nav bar handles it.
+                bottom: false,
+                left: portrait ? true : true,
+                right: portrait ? true : true,
+                child: _buildDashboardShell(
+                  context,
+                  s,
+                  16.0,
+                  false,
+                  // ── Movies tab: bundled MyTV catalogue ──────────────────
+                  // Was `KurdfilmMoviesTab`, which pulled its list from
+                  // app.kurdfilm.krd / beenar.net / movieskurdish.com and opened
+                  // the films in a WebView. The movie rows now ship inside the
+                  // APK (assets/catalogue/mytv_movies.dat) as ordinary Channels,
+                  // so the tab reuses the app's own native movie library and
+                  // player — no third-party sites, no WebView.
+                  _navIndex == 1
+                      ? _buildMovieLibraryContent(context, s, channels, settings)
+                      : filtered.isEmpty
+                              ? _buildEmptyState(s)
+                              : _buildScrollableContent(
+                              context,
+                              s,
+                              filteredForNav,
+                              filtered,
+                              groups,
+                              settings,
+                              settings.reduceMotion ? 100 : 220,
+                              16.0,
+                              managedGroups,
+                              channels,
+                            ),
+                  settings,
+                ),
               ),
             ),
+            bottomNavigationBar: portrait
+                ? _buildBottomNav(s, MediaQuery.paddingOf(context).bottom, settings)
+                : null,
           ),
-          bottomNavigationBar: portrait
-              ? _buildBottomNav(s, MediaQuery.paddingOf(context).bottom, settings)
-              : null,
         );
       },
       loading: () => const Scaffold(
@@ -1874,6 +1973,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     const kTileRadius = 24.0;
     final isTv = ref.watch(deviceTypeProvider).asData?.value == DeviceType.tv;
     final focused = isTv && (_focusedChannel == channel);
+    // Resolution badge — see AppSettingsData.showResolutionBadge.
+    final showBadge = ref.watch(appUiSettingsProvider).asData?.value.showResolutionBadge ?? true;
+    final badgeLabel = showBadge ? StreamQualityBadge.label(channel) : null;
     
     return RepaintBoundary(
       child: GestureDetector(
@@ -1943,6 +2045,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   Colors.white.withOpacity(0.1),
                                   Colors.transparent,
                                 ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (badgeLabel != null)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.6),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: _accent.withOpacity(0.6), width: 1),
+                            ),
+                            child: Text(
+                              badgeLabel!,
+                              style: TextStyle(
+                                color: _accent,
+                                fontSize: isTv ? 11 : 9,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.4,
                               ),
                             ),
                           ),
@@ -3123,14 +3247,14 @@ class _MarqueeTextState extends State<_MarqueeText> with SingleTickerProviderSta
 
 
 
-class _TvClock extends StatefulWidget {
+class _TvClock extends ConsumerStatefulWidget {
   const _TvClock();
 
   @override
-  State<_TvClock> createState() => _TvClockState();
+  ConsumerState<_TvClock> createState() => _TvClockState();
 }
 
-class _TvClockState extends State<_TvClock> {
+class _TvClockState extends ConsumerState<_TvClock> {
   Timer? _timer;
   @override
   void initState() {
@@ -3144,8 +3268,8 @@ class _TvClockState extends State<_TvClock> {
   }
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final time ='${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final use12 = ref.watch(appUiSettingsProvider).asData?.value.clock12h ?? false;
+    final time = TimeFormat.clock(DateTime.now(), use12Hour: use12);
     return Text(
       time,
       style: const TextStyle(color: Colors.white70, fontSize: 22, fontWeight: FontWeight.bold),

@@ -1396,4 +1396,262 @@ class AppStrings {
     if (isSorani) return 'ژووری نوێ دروست بکە';
     return 'Create a new room';
   }
+
+  // ── Buffer ───────────────────────────────────────────────────────────────
+
+  String get bufferTitle {
+    if (isArabic) return 'التخزين المؤقت (Buffer)';
+    if (isKurmanji) return 'Buffer';
+    if (isSorani) return 'بەفرگر (Buffer)';
+    return 'Buffer';
+  }
+
+  String get bufferSub {
+    if (isArabic) return 'كبّره إذا كان الإنترنت ضعيفاً';
+    if (isKurmanji) return 'Ji bo înterneta qels mezin bike';
+    if (isSorani) return 'بۆ ئینتەرنێتی لاواز گەورەتری بکە';
+    return 'Raise it for a weak internet connection';
+  }
+
+  String get bufferLow {
+    if (isArabic) return 'منخفض';
+    if (isKurmanji) return 'Kêm';
+    if (isSorani) return 'کەم';
+    return 'Low';
+  }
+
+  String get bufferNormal {
+    if (isArabic) return 'عادي';
+    if (isKurmanji) return 'Asayî';
+    if (isSorani) return 'ئاسایی';
+    return 'Normal';
+  }
+
+  String get bufferHigh {
+    if (isArabic) return 'عالي';
+    if (isKurmanji) return 'Zêde';
+    if (isSorani) return 'زۆر';
+    return 'High';
+  }
+
+  String get bufferNote {
+    if (isArabic) return 'يعمل تغيير Buffer بعد إغلاق التطبيق وإعادة فتحه.';
+    if (isKurmanji) return 'Guherîna Buffer piştî girtin û vekirina appê dixebite.';
+    if (isSorani) return 'گۆڕینی Buffer دوای داخستن و کردنەوەی ئەپەکە کار دەکات.';
+    return 'A buffer change takes effect after closing and reopening the app.';
+  }
+
+  // ── Channel info card ────────────────────────────────────────────────────
+
+  String get infoCardTitle {
+    if (isArabic) return 'مدة ظهور بطاقة القناة';
+    if (isKurmanji) return 'Mudeta karta qenalê';
+    if (isSorani) return 'ماوەی دەرکەوتنی کارتی کەناڵ';
+    return 'Channel info card duration';
+  }
+
+  String infoCardSeconds(int seconds) {
+    if (isArabic) return '$seconds ثانية';
+    if (isKurmanji) return '$seconds çirke';
+    if (isSorani) return '$seconds چرکە';
+    return seconds == 1 ? '1 second' : '$seconds seconds';
+  }
+
+  // ── Audio language ───────────────────────────────────────────────────────
+
+  String get audioLangTitle {
+    if (isArabic) return 'لغة الصوت الافتراضية';
+    if (isKurmanji) return 'Zimanê dengî yê binere';
+    if (isSorani) return 'دەنگی بنەڕەت';
+    return 'Default audio language';
+  }
+
+  String get audioLangSub {
+    if (isArabic) return 'للقنوات التي تحتوي على أكثر من مسار صوتي';
+    if (isKurmanji) return 'Bo qenalên bi çend dengan';
+    if (isSorani) return 'بۆ کەناڵی چەند دەنگ';
+    return 'For channels with more than one audio track';
+  }
+
+  String get audioLangAuto {
+    if (isArabic) return 'تلقائي';
+    if (isKurmanji) return 'Xwekarî';
+    if (isSorani) return 'خۆکار';
+    return 'Automatic';
+  }
+
+  String get audioLangArabic {
+    if (isArabic) return 'العربية';
+    if (isKurmanji) return 'Erebî';
+    if (isSorani) return 'عەرەبی';
+    return 'Arabic';
+  }
+
+  String get audioLangEnglish => 'English';
+
+  String get audioLangKurdish {
+    if (isArabic) return 'الكردية';
+    if (isKurmanji) return 'Kurdî';
+    if (isSorani) return 'کوردی';
+    return 'Kurdish';
+  }
+
+  // ── Resume last channel ──────────────────────────────────────────────────
+
+  String get resumeLastChannelTitle {
+    if (isArabic) return 'إعادة فتح آخر قناة عند بدء التطبيق';
+    if (isKurmanji) return 'Dema vekirinê qenalê dawî veke';
+    if (isSorani) return 'کردنەوەی دوایین کەناڵ لە کاتی کردنەوەی ئەپ';
+    return 'Reopen the last channel on app start';
+  }
+
+  String get resumeLastChannelSub {
+    if (isArabic) return 'يبدأ التشغيل مباشرة بآخر قناة شاهدتها';
+    if (isKurmanji) return 'Bername rasterast bi qenalê dawî dest pê dike';
+    if (isSorani) return 'یەکسەر بە دوایین کەناڵ دەست پێ دەکات';
+    return 'Playback starts straight on the last channel you watched';
+  }
+
+  // ── Still watching ───────────────────────────────────────────────────────
+
+  String get stillWatchingTitle {
+    if (isArabic) return 'هل ما زلت تشاهد؟';
+    if (isKurmanji) return 'Hêj jî temaşe dikî?';
+    if (isSorani) return 'هێشتا سەیر دەکەیت؟';
+    return 'Still watching?';
+  }
+
+  String get stillWatchingSub {
+    if (isArabic) return 'يسأل بعد أربع ساعات بدون أي زر';
+    if (isKurmanji) return 'Piştî çar saetan bê tikandinê dipirse';
+    if (isSorani) return 'دوای چوار کاتژمێر بێ دوگمە دەپرسێت';
+    return 'Asks after four hours with no button pressed';
+  }
+
+  String get stillWatchingBody {
+    if (isArabic) return 'لم يتم الضغط على أي زر منذ فترة. سيتم إيقاف البث خلال دقيقة إن لم يكن هناك رد.';
+    if (isKurmanji) return 'Ji demekê ve ti bişkok nehat lêxistin. Heke bersiv neyê, weşan dê di xulekekê de bisekine.';
+    if (isSorani) return 'ماوەیەکە هیچ دوگمەیەک نەگیراوە. ئەگەر وەڵام نەدرێتەوە، پەخش لە ماوەی یەک خولەکدا دەوەستێت.';
+    return 'No button has been pressed for a while. Playback stops in one minute unless you answer.';
+  }
+
+  String get stillWatchingYes {
+    if (isArabic) return 'نعم، ما زلت أشاهد';
+    if (isKurmanji) return 'Erê, ez hêj jî temaşe dikim';
+    if (isSorani) return 'بەڵێ، هێشتا سەیر دەکەم';
+    return 'Yes, keep watching';
+  }
+
+  String get stillWatchingNo {
+    if (isArabic) return 'إيقاف';
+    if (isKurmanji) return 'Bisekine';
+    if (isSorani) return 'وەستاندن';
+    return 'Stop playback';
+  }
+
+  // ── 12-hour clock ────────────────────────────────────────────────────────
+
+  String get clock12Title {
+    if (isArabic) return 'ساعة 12 ساعة';
+    if (isKurmanji) return 'Saeta 12 saetan';
+    if (isSorani) return 'کاتژمێری ١٢ کاتژمێری';
+    return '12-hour clock';
+  }
+
+  String get clock12Sub {
+    if (isArabic) return 'اعرض الوقت 1:05 بدلاً من 13:05';
+    if (isKurmanji) return 'Wext 1:05 nîşan bide, ne 13:05';
+    if (isSorani) return 'کات بە ١:٠٥ نیشان بدە لە جیاتی ١٣:٠٥';
+    return 'Show 1:05 instead of 13:05';
+  }
+
+  // ── Resolution badge ─────────────────────────────────────────────────────
+
+  String get resolutionBadgeTitle {
+    if (isArabic) return 'شارة الجودة على بطاقة القناة';
+    if (isKurmanji) return 'Nîşana kalîteyê li ser karta qenalê';
+    if (isSorani) return 'شێوەی Resolution لەسەر کارتی کەناڵ';
+    return 'Resolution badge on channel cards';
+  }
+
+  String get resolutionBadgeSub {
+    if (isArabic) return 'يعرض HD أو FHD أو 4K على البطاقة';
+    if (isKurmanji) return 'HD, FHD an 4K li ser kartê nîşan dide';
+    if (isSorani) return 'HD، FHD یان 4K لەسەر کارت نیشان دەدات';
+    return 'Shows HD, FHD or 4K on the card';
+  }
+
+  // ── Double back to exit ──────────────────────────────────────────────────
+
+  String get doubleBackTitle {
+    if (isArabic) return 'زر الرجوع مرتين للخروج';
+    if (isKurmanji) return 'Du caran Back ji bo derketinê';
+    if (isSorani) return 'دوو جار Back بۆ دەرچوون لە ئەپ';
+    return 'Press Back twice to exit';
+  }
+
+  String get doubleBackSub {
+    if (isArabic) return 'بدون هذا الخيار لا يغلق زر الرجوع التطبيق';
+    if (isKurmanji) return 'Bê vê, bişkoja Back appê nade girtin';
+    if (isSorani) return 'بەبێ ئەمە دوگمەی Back ئەپەکە ناداتەوە';
+    return 'Without it, Back never closes the app';
+  }
+
+  String get doubleBackHint {
+    if (isArabic) return 'اضغط رجوع مرة أخرى للخروج';
+    if (isKurmanji) return 'Careke din Back bitikîne ji bo derketinê';
+    if (isSorani) return 'دووبارە Back دابگرە بۆ دەرچوون';
+    return 'Press Back again to exit';
+  }
+
+  // ── Device info / refresh ────────────────────────────────────────────────
+
+  String get deviceInfoTitle {
+    if (isArabic) return 'معلومات الجهاز';
+    if (isKurmanji) return 'Agahdariya amûrê';
+    if (isSorani) return 'زانیاری ئامێر';
+    return 'Device info';
+  }
+
+  String get deviceModelLabel {
+    if (isArabic) return 'الطراز';
+    if (isKurmanji) return 'Model';
+    if (isSorani) return 'مۆدێل';
+    return 'Model';
+  }
+
+  String get deviceIpLabel {
+    if (isArabic) return 'عنوان IP';
+    if (isKurmanji) return 'Navnîşana IP';
+    if (isSorani) return 'ناونیشانی IP';
+    return 'IP address';
+  }
+
+  String get deviceScreenLabel {
+    if (isArabic) return 'الشاشة';
+    if (isKurmanji) return 'Şane';
+    if (isSorani) return 'شاشە';
+    return 'Screen';
+  }
+
+  String get refreshChannelsTitle {
+    if (isArabic) return 'تحديث قائمة القنوات';
+    if (isKurmanji) return 'Lîsteya qenalan nû bike';
+    if (isSorani) return 'نوێکردنەوەی لیستی کەناڵەکان';
+    return 'Refresh channel list';
+  }
+
+  String get refreshChannelsSub {
+    if (isArabic) return 'إعادة تحميل الكتالوج المخزّن في التطبيق';
+    if (isKurmanji) return 'Kataloga hundirî ji nû ve bar bike';
+    if (isSorani) return 'کەتەلۆگی ناوخۆیی دووبارە بار بکە';
+    return 'Reload the catalogue stored inside the app';
+  }
+
+  String get refreshChannelsDone {
+    if (isArabic) return 'تم تحديث القنوات';
+    if (isKurmanji) return 'Qenal hatin nûkirin';
+    if (isSorani) return 'کەناڵەکان نوێکرانەوە';
+    return 'Channels refreshed';
+  }
 }

@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +9,8 @@ import '../../../core/theme.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../providers/app_locale_provider.dart';
 import '../../../providers/ui_settings_provider.dart';
+import '../../../services/local_catalogue.dart';
+import '../../../services/playlist_service.dart';
 
 class DiagnosticSettingsPage extends ConsumerStatefulWidget {
   const DiagnosticSettingsPage({super.key});
@@ -18,6 +23,78 @@ class _DiagnosticSettingsPageState extends ConsumerState<DiagnosticSettingsPage>
   bool _testingSpeed = false;
   double? _lastSpeedMbps;
   double _testProgress = 0;
+
+  String? _deviceModel;
+  String? _deviceIp;
+  bool _refreshingChannels = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDeviceInfo();
+  }
+
+  Future<void> _loadDeviceInfo() async {
+    String model = 'Unknown';
+    try {
+      final info = await DeviceInfoPlugin().androidInfo;
+      model = '${info.manufacturer} ${info.model}'.trim();
+    } catch (_) {
+      // Not Android or plugin unavailable — fall back to the OS name.
+    }
+    if (!mounted) return;
+    setState(() {
+      _deviceModel = model;
+      _deviceIp = _resolveLocalIp();
+    });
+  }
+
+  /// Best-effort LAN IPv4 address. Returns null when no interface is up,
+  /// which the row renders as an ellipsis.
+  String? _resolveLocalIp() {
+    try {
+      final interfaces = NetworkInterface.listSync(
+        type: InternetAddressType.IPv4,
+        includeLoopback: false,
+      );
+      for (final iface in interfaces) {
+        for (final addr in iface.addresses) {
+          if (!addr.isLoopback && !addr.isLinkLocal) return addr.address;
+        }
+      }
+    } catch (_) {
+      // Socket access can be denied — leave it unset.
+    }
+    return null;
+  }
+
+  Future<void> _refreshChannels() async {
+    if (_refreshingChannels) return;
+    setState(() => _refreshingChannels = true);
+
+    try {
+      // Drop the in-memory cache and re-read both providers so the dashboard
+      // picks up admin-published rows on its next build.
+      LocalCatalogue.instance.invalidate();
+      ref.invalidate(channelsProvider);
+      ref.invalidate(groupsProvider);
+      await ref.read(channelsProvider.future);
+    } catch (_) {
+      // The snackbar below still tells the viewer the reload ran; a failure
+      // here only means the dashboard keeps its previous list.
+    }
+
+    if (!mounted) return;
+    setState(() => _refreshingChannels = false);
+
+    final s = AppStrings(ref.read(appLocaleProvider));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(s.refreshChannelsDone),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
 
   Future<void> _runSpeedTest() async {
     if (_testingSpeed) return;
@@ -124,6 +201,73 @@ class _DiagnosticSettingsPageState extends ConsumerState<DiagnosticSettingsPage>
                     ),
                   ),
               ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            s.deviceInfoTitle,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: AppTheme.accentColor(uiSettings.gradientPreset),
+                  fontWeight: FontWeight.bold,
+                ),
+          ),
+          const SizedBox(height: 12),
+          glassCard(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.phone_android_rounded, color: Colors.lightGreenAccent),
+                  title: Text(s.deviceModelLabel, style: const TextStyle(color: Colors.white)),
+                  subtitle: Text(
+                    _deviceModel ?? '…',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ),
+                const Divider(color: Colors.white12, height: 1),
+                ListTile(
+                  leading: const Icon(Icons.public_rounded, color: Colors.cyanAccent),
+                  title: Text(s.deviceIpLabel, style: const TextStyle(color: Colors.white)),
+                  subtitle: Text(
+                    _deviceIp ?? '…',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ),
+                const Divider(color: Colors.white12, height: 1),
+                ListTile(
+                  leading: const Icon(Icons.aspect_ratio_rounded, color: Colors.orangeAccent),
+                  title: Text(s.deviceScreenLabel, style: const TextStyle(color: Colors.white)),
+                  subtitle: Builder(
+                    builder: (ctx) {
+                      final size = MediaQuery.sizeOf(ctx);
+                      final ratio = MediaQuery.devicePixelRatioOf(ctx);
+                      final w = (size.width * ratio).round();
+                      final h = (size.height * ratio).round();
+                      return Text('$w × $h px', style: const TextStyle(color: Colors.white70));
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          glassCard(
+            child: ListTile(
+              leading: const Icon(Icons.refresh_rounded, color: Colors.purpleAccent),
+              title: Text(s.refreshChannelsTitle, style: const TextStyle(color: Colors.white)),
+              subtitle: Text(s.refreshChannelsSub, style: const TextStyle(color: Colors.white70)),
+              trailing: _refreshingChannels
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white70),
+                    )
+                  : IconButton(
+                      icon: Icon(
+                        Icons.refresh_rounded,
+                        color: AppTheme.accentColor(uiSettings.gradientPreset),
+                      ),
+                      onPressed: _refreshChannels,
+                    ),
             ),
           ),
         ],

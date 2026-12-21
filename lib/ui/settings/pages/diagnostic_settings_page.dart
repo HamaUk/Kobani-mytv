@@ -42,18 +42,19 @@ class _DiagnosticSettingsPageState extends ConsumerState<DiagnosticSettingsPage>
     } catch (_) {
       // Not Android or plugin unavailable — fall back to the OS name.
     }
+    final ip = await _resolveLocalIp();
     if (!mounted) return;
     setState(() {
       _deviceModel = model;
-      _deviceIp = _resolveLocalIp();
+      _deviceIp = ip;
     });
   }
 
   /// Best-effort LAN IPv4 address. Returns null when no interface is up,
   /// which the row renders as an ellipsis.
-  String? _resolveLocalIp() {
+  Future<String?> _resolveLocalIp() async {
     try {
-      final interfaces = NetworkInterface.listSync(
+      final interfaces = await NetworkInterface.list(
         type: InternetAddressType.IPv4,
         includeLoopback: false,
       );

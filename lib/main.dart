@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:aptabase_flutter/aptabase_flutter.dart';
@@ -36,9 +37,60 @@ void main() async {
     systemNavigationBarDividerColor: Colors.transparent,
   ));
 
+  // ── Startup order matters ───────────────────────────────────────────────────
+  // Everything awaited *before* runApp delays the very first frame, which is
+  // what makes a cold install feel slow (black screen, then the onboarding
+  // slides appear late). Only the two cheap local reads the first screen
+  // actually needs are awaited here — SharedPreferences (routing: onboarding vs
+  // dashboard, plus the saved language) and the warmed admin-session cache.
+  // Firebase, analytics, push registration and the RASP check all move to
+  // [_bootstrapServices], which runs after the first frame.
+  final prefs = await SharedPreferences.getInstance();
 
+  // Warm the admin session cache so the portal can read the signed-in flag
+  // during its very first build. PocketBase is gone, so there is no backend
+  // client to initialise — the portal authenticates against built-in
+  // credentials and stores the session in prefs.
+  await AuthService.warmCache();
 
-  // Firebase MUST be initialized before runApp so MethodChannels work
+  // ── Access-code gate removed ────────────────────────────────────────────────
+  // The app used to require an activation code and refused to open
+  // the dashboard without one. The catalogue is now bundled in the APK, so
+  // there is nothing to authenticate against — the session is always active.
+  // `initialCode` is kept only so any stale value in prefs is harmless.
+  const initialSession = true;
+  final initialCode = prefs.getString('auth_active_code');
+  final isFirstLaunch = prefs.getBool('first_launch') ?? true;
+  var savedLocale = prefs.getString('settings.app_lang') ?? prefs.getString('app_locale');
+  var initialLocaleCode = AppLocaleNotifier.normalizeStoredCode(savedLocale);
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        sessionProvider.overrideWith(() => _SeededSessionNotifier(initialSession, initialCode)),
+        appLocaleProvider.overrideWith(() => _SeededLocaleNotifier(initialLocaleCode)),
+      ],
+      child: OpticTvApp(
+        initialLoggedIn: initialSession,
+        initialCode: initialCode,
+        isFirstLaunch: isFirstLaunch,
+      ),
+    ),
+  );
+
+  // Persist the normalised language and warm the slow services off the
+  // critical path. Neither blocks or affects the first frame.
+  unawaited(prefs.setString('settings.app_lang', initialLocaleCode));
+  unawaited(_bootstrapServices());
+}
+
+/// Initialises everything that is NOT needed to draw the first frame.
+///
+/// Each step is isolated so one slow or failing service (Firebase, the push
+/// permission dialog, the 3-second RASP timeout) can never hold up the UI
+/// again — previously all of this was awaited before `runApp`.
+Future<void> _bootstrapServices() async {
+  // Firebase MUST be initialized before MethodChannels work
   try {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
@@ -50,13 +102,15 @@ void main() async {
   // Aptabase Analytics Initialization
   try {
     await Aptabase.init("A-EU-6309896811");
-    Aptabase.instance.trackEvent("app_open");
-    AnalyticsService().trackAppOpen();
+    unawaited(Aptabase.instance.trackEvent("app_open"));
+    unawaited(AnalyticsService().trackAppOpen());
   } catch (e) {
     debugPrint('Aptabase initialization failed: $e');
   }
 
-  // Notifications init can fail safely
+  // Notifications init can fail safely. This one prompts for the notification
+  // permission and registers the FCM topic — both are slow, neither is needed
+  // to show the onboarding slides.
   try {
     await NotificationService().initialize();
   } catch (e) {
@@ -77,40 +131,6 @@ void main() async {
       debugPrint('Jailbreak detection failed: $e');
     }
   }
-
-  final prefs = await SharedPreferences.getInstance();
-
-  // Warm the admin session cache so the portal can read the signed-in flag
-  // during its very first build. PocketBase is gone, so there is no backend
-  // client to initialise — the portal authenticates against built-in
-  // credentials and stores the session in prefs.
-  await AuthService.warmCache();
-
-  // ── Access-code gate removed ────────────────────────────────────────────────
-  // The app used to require an activation code and refused to open
-  // the dashboard without one. The catalogue is now bundled in the APK, so
-  // there is nothing to authenticate against — the session is always active.
-  // `initialCode` is kept only so any stale value in prefs is harmless.
-  const initialSession = true;
-  final initialCode = prefs.getString('auth_active_code');
-  final isFirstLaunch = prefs.getBool('first_launch') ?? true;
-  var savedLocale = prefs.getString('settings.app_lang') ?? prefs.getString('app_locale');
-  var initialLocaleCode = AppLocaleNotifier.normalizeStoredCode(savedLocale);
-  await prefs.setString('settings.app_lang', initialLocaleCode);
-
-  runApp(
-    ProviderScope(
-      overrides: [
-        sessionProvider.overrideWith(() => _SeededSessionNotifier(initialSession, initialCode)),
-        appLocaleProvider.overrideWith(() => _SeededLocaleNotifier(initialLocaleCode)),
-      ],
-      child: OpticTvApp(
-        initialLoggedIn: initialSession,
-        initialCode: initialCode,
-        isFirstLaunch: isFirstLaunch,
-      ),
-    ),
-  );
 }
 
 class _SeededSessionNotifier extends SessionNotifier {

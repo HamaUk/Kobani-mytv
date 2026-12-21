@@ -4,6 +4,7 @@ import 'dart:io' show gzip;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+import 'local_database.dart';
 import 'playlist_service.dart';
 
 /// ─────────────────────────────────────────────────────────────────────────────
@@ -29,6 +30,9 @@ import 'playlist_service.dart';
 
 const _kChannelsAsset = 'assets/catalogue/mytv_channels.dat';
 const _kMoviesAsset = 'assets/catalogue/mytv_movies.dat';
+
+/// Where the admin portal stores channels the owner publishes.
+const _kPublishedPath = 'sync/global/managedPlaylist';
 
 /// Decode the gzip bytes into a JSON list. Works on Android/iOS/desktop.
 List<dynamic> _decodeGzipJson(ByteData data) {
@@ -133,10 +137,47 @@ class LocalCatalogue {
 
   /// Both sets in one list — what the dashboard's single channel list wants.
   /// Live channels first so they keep the top of the grid.
+  ///
+  /// Channels the owner published from the admin portal (stored in the local
+  /// store under `sync/global/managedPlaylist`) are merged in front of the
+  /// bundled rows. The admin panel already writes them; before this they were
+  /// saved but never shown, which is why a freshly added channel was invisible.
   Future<List<Channel>> all() async {
     final live = await channels();
     final vod = await movies();
-    return [...live, ...vod];
+    final published = await _published();
+    return [...published, ...live, ...vod];
+  }
+
+  /// Admin-published channels, newest first.
+  ///
+  /// Read on every [all] call so a channel added in the admin portal shows up
+  /// as soon as the dashboard invalidates `channelsProvider` — the catalogue
+  /// cache below only covers the bundled assets, which cannot change at
+  /// runtime.
+  Future<List<Channel>> _published() async {
+    try {
+      final snap = await LocalDatabase.instance.ref(_kPublishedPath).get();
+      final raw = snap.value;
+      if (raw is! Map) return const [];
+
+      final out = <Channel>[];
+      for (final entry in raw.entries) {
+        if (entry.value is! Map) continue;
+        final map = Map<String, dynamic>.from(entry.value as Map);
+        final channel = Channel.fromMap(map);
+        if (channel.url.trim().isEmpty) continue;
+        // Records written before `addedAt` existed fall back to nothing, so a
+        // legacy row is never badged NEW just because it was migrated.
+        out.add(channel);
+      }
+
+      out.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+      return out;
+    } catch (e) {
+      debugPrint('LocalCatalogue: could not read published channels: $e');
+      return const [];
+    }
   }
 
   /// Drop the in-memory cache (used by the refresh paths).

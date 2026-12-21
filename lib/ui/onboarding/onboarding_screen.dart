@@ -30,14 +30,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   void initState() {
     super.initState();
 
-    // Page content fade-in
+    // Page content fade-in. Kept short: a long first animation is what made
+    // the onboarding slides look like they were still loading when the app
+    // opened.
     _fadeCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 260),
     );
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOutCubic);
     _slideAnim = Tween<Offset>(
-      begin: const Offset(0, 0.10),
+      begin: const Offset(0, 0.04),
       end: Offset.zero,
     ).animate(CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOutCubic));
     _fadeCtrl.forward();
@@ -54,7 +56,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
     _fadeCtrl.reset();
     _pageController.animateToPage(
       page,
-      duration: const Duration(milliseconds: 600),
+      duration: const Duration(milliseconds: 260),
       curve: Curves.easeInOut,
     );
     _fadeCtrl.forward();
@@ -65,9 +67,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   Future<void> _finishOnboarding() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('first_launch', false);
-    final devType = await PlatformService.getDeviceType();
-    final isTv = devType == DeviceType.tv;
-    await prefs.setString('device_mode', isTv ? 'tv' : 'phone');
+    // `getDeviceType` can make a native call plus a device_info lookup — the
+    // TV check is only needed to pick between the native TV shell and the
+    // dashboard, so it is read from prefs first and probed only when unknown.
+    final cachedMode = prefs.getString('device_mode');
+    var isTv = cachedMode == 'tv';
+    if (cachedMode == null) {
+      final devType = await PlatformService.getDeviceType();
+      isTv = devType == DeviceType.tv;
+      await prefs.setString('device_mode', isTv ? 'tv' : 'phone');
+    }
     if (!mounted) return;
     if (isTv) {
       try {
@@ -82,7 +91,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         pageBuilder: (_, __, ___) => const DashboardScreen(),
         transitionsBuilder: (_, anim, __, child) =>
             FadeTransition(opacity: anim, child: child),
-        transitionDuration: const Duration(milliseconds: 500),
+        transitionDuration: const Duration(milliseconds: 220),
       ),
     );
   }

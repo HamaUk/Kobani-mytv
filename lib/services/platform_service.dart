@@ -190,16 +190,33 @@ class SecurityService {
     final found = <String>[];
     if (!Platform.isAndroid) return found;
 
-    for (final pkg in _blacklistedPackages) {
+    // One batched native call for the whole blacklist. The previous version
+    // awaited `isPackageInstalled` once per entry (~40 sequential round trips),
+    // and because the global security gate waits on this future, that loop was
+    // a large part of why a cold start felt slow.
+    try {
+      final installed = await _channel.invokeListMethod<String>(
+        'installedPackages',
+        {'packageNames': _blacklistedPackages},
+      );
+      if (installed != null) return installed;
+    } catch (e) {
+      debugPrint('Batch package check failed, falling back: $e');
+    }
+
+    // Fallback for an older native shell that only knows the single-package
+    // method. Still awaited in parallel so it cannot serialise the startup.
+    final results = await Future.wait(_blacklistedPackages.map((pkg) async {
       try {
-        final isInstalled =
-            await _channel.invokeMethod<bool>('isPackageInstalled', {'packageName': pkg});
-        if (isInstalled == true) {
-          found.add(pkg);
-        }
-      } catch (e) {
-        debugPrint('Failed to check package $pkg: $e');
+        final isInstalled = await _channel
+            .invokeMethod<bool>('isPackageInstalled', {'packageName': pkg});
+        return isInstalled == true ? pkg : null;
+      } catch (_) {
+        return null;
       }
+    }));
+    for (final pkg in results) {
+      if (pkg != null) found.add(pkg);
     }
     return found;
   }

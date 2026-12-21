@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme.dart';
 import '../../services/playlist_service.dart';
+import '../../services/channel_classifier.dart';
 import '../../providers/channel_library_provider.dart';
 import '../../providers/app_locale_provider.dart';
 import '../../l10n/app_strings.dart';
@@ -45,28 +46,43 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     }
   }
 
-  bool _isMovieChannel(Channel c) {
-    if (c.type == 'movie') return true;
-    final g = c.group.toLowerCase();
-    if (g.contains('vod') || g.contains('movie') || g.contains('series')) return true;
-    return false;
-  }
+  bool _isMovieChannel(Channel c) => ChannelClassifier.isMovieChannel(c);
 
-  bool _isSportChannel(Channel c) {
-    if (c.type == 'sport') return true;
-    final g = c.group.toLowerCase();
-    if (g.contains('sport') || g.contains('bein')) return true;
-    return false;
+  bool _isSportChannel(Channel c) => ChannelClassifier.isSportChannel(c);
+
+  /// Newest published first. Bundled rows all carry `addedAt == 0`, so the
+  /// original catalogue index breaks the tie — `List.sort` is not stable and
+  /// without this the bundled order would be shuffled on every rebuild.
+  List<Channel> _newestFirst(List<Channel> channels) {
+    final indexed = channels.asMap().entries.toList()
+      ..sort((a, b) {
+        final byDate = b.value.addedAt.compareTo(a.value.addedAt);
+        if (byDate != 0) return byDate;
+        return a.key.compareTo(b.key);
+      });
+    return indexed.map((e) => e.value).toList();
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings(ref.watch(appLocaleProvider));
 
-    // Prepare data
-    final movies = widget.allChannels.where(_isMovieChannel).toList();
-    final liveTv = widget.allChannels.where((c) => !_isMovieChannel(c) && !_isSportChannel(c)).toList();
-    final sports = widget.allChannels.where(_isSportChannel).toList();
+    // Prepare data. Newly published channels are split out first so they can
+    // lead the page; the rest of the catalogue is ordered newest-first too, so
+    // a fresh addition is always the first tile in its own section as well.
+    final now = DateTime.now();
+    final newChannels = widget.allChannels
+        .where((c) => ChannelClassifier.isNewChannel(c, now: now))
+        .toList()
+      ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    final newUrls = newChannels.map((c) => c.url).toSet();
+
+    final rest = _newestFirst(
+      widget.allChannels.where((c) => !newUrls.contains(c.url)).toList(),
+    );
+    final movies = rest.where(_isMovieChannel).toList();
+    final liveTv = rest.where((c) => !_isMovieChannel(c) && !_isSportChannel(c)).toList();
+    final sports = rest.where(_isSportChannel).toList();
 
     // Select Hero Items
     final heroMovies = movies.take(5).toList();
@@ -81,6 +97,14 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 0. NEW CHANNELS — always first, so a freshly published channel
+            //    is the first thing on the page.
+            if (newChannels.isNotEmpty) ...[
+              _buildSectionHeader(s.newChannelsLabel, showPulse: true),
+              _buildLiveTvScroll(newChannels, isNew: true),
+              const SizedBox(height: 32),
+            ],
+
             // 1. HERO FEATURED MOVIE CAROUSEL
             if (heroMovies.isNotEmpty) _HeroCarousel(channels: heroMovies, allChannels: widget.allChannels, onOpenPlayer: widget.onOpenPlayer, isMovie: true),
             if (heroMovies.isNotEmpty) const SizedBox(height: 24),
@@ -185,7 +209,8 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
     );
   }
 
-  Widget _buildLiveTvScroll(List<Channel> channels, {bool isSport = false}) {
+  Widget _buildLiveTvScroll(List<Channel> channels, {bool isSport = false, bool isNew = false}) {
+    final now = DateTime.now();
     return SizedBox(
       height: 140,
       child: ListView.builder(
@@ -195,6 +220,7 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
         itemCount: channels.length,
         itemBuilder: (context, index) {
           final c = channels[index];
+          final fresh = isNew || ChannelClassifier.isNewChannel(c, now: now);
           return StatefulBuilder(
             builder: (context, setState) {
               bool focused = false;
@@ -230,10 +256,36 @@ class _HomeTabScreenState extends ConsumerState<HomeTabScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Expanded(
-                                child: CachedNetworkImage(
-                                  imageUrl: c.logo ?? '',
-                                  fit: BoxFit.contain,
-                                  errorWidget: (_, __, ___) => const Icon(Icons.tv, color: Colors.white24),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    CachedNetworkImage(
+                                      imageUrl: c.logo ?? '',
+                                      fit: BoxFit.contain,
+                                      errorWidget: (_, __, ___) => const Icon(Icons.tv, color: Colors.white24),
+                                    ),
+                                    if (fresh)
+                                      Positioned(
+                                        top: 0,
+                                        right: 0,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFE5A922),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: const Text(
+                                            'NEW',
+                                            style: TextStyle(
+                                              color: Colors.black,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                               const SizedBox(height: 14),

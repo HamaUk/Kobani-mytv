@@ -51,6 +51,14 @@ class AppStrings {
     return 'A new channel is available in your lineup. Tap Watch to start playing.';
   }
 
+  /// Section title for freshly published channels on the home page.
+  String get newChannelsLabel {
+    if (isArabic) return 'قنوات جديدة';
+    if (isKurmanji) return 'Qenalên Nû';
+    if (isSorani) return 'کەناڵە نوێیەکان';
+    return 'New Channels';
+  }
+
   String get watchNow {
     if (isArabic) return 'شاهد';
     if (isKurmanji) return 'Temaşe bike';

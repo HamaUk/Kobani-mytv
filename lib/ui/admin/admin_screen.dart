@@ -477,6 +477,9 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
       'name': name,
       'url': url,
       'group': group.isEmpty ? 'General' : group,
+      // Epoch millis, so the home page can badge and float a freshly published
+      // channel to the top for a couple of weeks.
+      'addedAt': DateTime.now().millisecondsSinceEpoch,
     };
     if (logo.isNotEmpty) map['logo'] = logo;
     if (backdrop != null && backdrop.isNotEmpty) map['backdrop'] = backdrop;

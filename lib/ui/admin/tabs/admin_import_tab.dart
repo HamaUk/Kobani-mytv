@@ -425,12 +425,14 @@ extension _AdminImportTabExt on _AdminScreenState {
     });
     try {
       final updates = <String, dynamic>{};
+      final now = DateTime.now().millisecondsSinceEpoch;
       for (final ch in _importPreview!) {
         final id = _playlistRef.push().key;
         updates[id] = {
           'name': ch['name'] ?? 'Unknown',
           'url': ch['url'] ?? '',
           'group': ch['group'] ?? 'General',
+          'addedAt': now,
           if (ch['logo'] != null) 'logo': ch['logo'],
         };
       }
@@ -511,6 +513,7 @@ extension _AdminImportTabExt on _AdminScreenState {
           'url': url,
           'group': ch['group'] ?? 'Movies', // Use M3U group or default to Movies
           'type': 'movie',
+          'addedAt': DateTime.now().millisecondsSinceEpoch,
           // Use TMDB poster if found, otherwise fallback to M3U logo
           'logo': movie?.posterUrl ?? ch['logo'],
           if (movie?.backdropUrl != null) 'backdrop': movie!.backdropUrl,

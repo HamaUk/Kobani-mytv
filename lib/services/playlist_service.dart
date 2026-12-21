@@ -11,10 +11,15 @@ class Channel {
   final String? backdrop;
   final String? subtitleUrl;
   final String? description;
-  final String type; // 'live' or 'movie'
+  final String type; // 'live', 'movie' or 'sport'
   final bool featured;
   final int order;
   final int featuredOrder;
+
+  /// Epoch millis when the owner published this channel. `0` for rows that ship
+  /// inside the APK, which is what makes "NEW" only mean genuinely new
+  /// additions. See [ChannelClassifier.isNewChannel].
+  final int addedAt;
   final String? userAgent;
   final String? url2;
   final String? url2Name;
@@ -45,6 +50,7 @@ class Channel {
     this.featured = false,
     this.order = 999999,
     this.featuredOrder = 999999,
+    this.addedAt = 0,
     this.userAgent,
     this.url2,
     this.url2Name,
@@ -100,6 +106,7 @@ class Channel {
       featured: _parseBool(map['featured']),
       order: _parseInt(map['order']),
       featuredOrder: _parseInt(map['featured_order']),
+      addedAt: _parseInt(map['addedAt'] ?? map['added_at'], 0),
       userAgent: map['userAgent'] as String? ?? map['user_agent'] as String?,
       url2: map['url2'] != null ? decrypt(map['url2'] as String) : null,
       url2Name: map['url2Name'] as String?,
@@ -132,6 +139,7 @@ class Channel {
     'featured': featured,
     'order': order,
     'featured_order': featuredOrder,
+    'addedAt': addedAt,
     'userAgent': userAgent,
     'url2': url2,
     'url2Name': url2Name,

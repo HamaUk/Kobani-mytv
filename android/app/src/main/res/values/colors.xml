@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#000000</color>
+    <!-- Same value as AppTheme.backgroundBlack so the native launch window and
+         the first Flutter frame are the same colour (no white flash). -->
+    <color name="launch_background">#090B10</color>
 </resources>

@@ -25,6 +25,7 @@ import '../../providers/channel_library_provider.dart';
 import '../../providers/local_sort_provider.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../services/palette_service.dart';
+import '../../services/channel_classifier.dart';
 import '../../services/local_database.dart';
 import '../../services/playlist_service.dart';
 import '../../services/settings_service.dart';
@@ -153,62 +154,44 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (mounted) ref.invalidate(appUiSettingsProvider);
   }
 
-  bool _isMovieChannel(Channel c) {
-    // Priority 1: Use explicit 'type' field set by the admin
-    if (c.type == 'movie') return true;
-    if (c.type == 'live') return false;
+  /// Movie / sport classification now lives in [ChannelClassifier] so the
+  /// dashboard, the TV UI and the home tab cannot drift apart again.
+  bool _isMovieChannel(Channel c) => ChannelClassifier.isMovieChannel(c);
 
-    final g = c.group.toLowerCase();
-    final n = c.name.toLowerCase();
-    
-    // Exclude anything that explicitly marks itself as a Live stream
-    if (g.contains('live tv') || g == 'live' || n.contains(' (live)')) return false;
-    
-    // If it's a TV channel category, it's likely not VOD unless "movie" is in the name
-    if (g.contains('tv') && !g.contains('movie') && !g.contains('cinema')) return false;
+  bool _isSportChannel(Channel c) => ChannelClassifier.isSportChannel(c);
 
-    // Fixed Group detection
-    if (g == 'movies' || g == 'vod' || g == 'cinema' || g == 'films') return true;
-
-    // Use name heuristics ONLY if other indicators are absent
-    final movieKeywords = [
-      'vod', 'box office', 'uhd', '4k', 'action',
-      'comedy', 'horror', 'drama', 'thriller', 'animation', 'documentary'
-    ];
-    
-    // We intentionally removed 'movie' and 'film' from name keywords 
-    // to avoid false positives for channels like 'AVA Movies'
-    final isTaggedName = movieKeywords.any((kw) => n.contains(kw));
-    
-    return isTaggedName || g.contains('movie') || g.contains('film');
+  /// Newly published channels, newest first. Bundled catalogue rows have
+  /// `addedAt == 0` so they never show up here.
+  List<Channel> _newChannels(List<Channel> all) {
+    final now = DateTime.now();
+    return all.where((c) => ChannelClassifier.isNewChannel(c, now: now)).toList()
+      ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
   }
 
-  bool _isSportChannel(Channel c) {
-    // Priority 1: Admin set type
-    if (c.type == 'sport') return true;
-    // Bundled-catalogue movies are explicitly typed — never let the name
-    // heuristics below pull them into the Sport tab (e.g. "Being John
-    // Malkovich" matches the 'bein' keyword, "Bloodsport" matches 'sport').
-    if (c.type == 'movie') return false;
-
-    final g = c.group.toLowerCase();
-    final n = c.name.toLowerCase();
-
-    // Common sports category keywords
-    final sportKeywords = [
-      'sport', 'bein', 'ad sports', 'ssc', 'eurospot', 'espn', 
-      'arena', 'bt sport', 'sky sport', 'alkass', 'starzplay sports'
+  /// Stable partition: channels published in the last [ChannelClassifier.newWindow]
+  /// come first (newest first), everything else keeps its current order.
+  ///
+  /// This is what puts a freshly added channel at the very top of the home grid
+  /// and of the Sport tab instead of leaving it buried among 368 bundled rows.
+  List<Channel> _newFirst(List<Channel> channels) {
+    final now = DateTime.now();
+    final fresh = channels.where((c) => ChannelClassifier.isNewChannel(c, now: now)).toList()
+      ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    if (fresh.isEmpty) return channels;
+    final freshUrls = fresh.map((c) => c.url).toSet();
+    return [
+      ...fresh,
+      ...channels.where((c) => !freshUrls.contains(c.url)),
     ];
-
-    return sportKeywords.any((kw) => g.contains(kw)) || 
-           sportKeywords.any((kw) => n.contains(kw));
   }
 
   List<Channel> _channelsForNav(List<Channel> all, List<Channel> favorites, List<Channel> recent) {
     switch (_navIndex) {
       case 0:
-        // Live TV tab
-        return all.where((c) => !_isMovieChannel(c) && !_isSportChannel(c)).toList();
+        // Live TV tab — newly published channels lead the grid.
+        return _newFirst(
+          all.where((c) => !_isMovieChannel(c) && !_isSportChannel(c)).toList(),
+        );
       case 1:
         // Movies tab
         var movies = all.where(_isMovieChannel).toList();
@@ -226,8 +209,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         }
         return movies;
       case 2:
-        // Sport tab
-        return all.where(_isSportChannel).toList();
+        // Sport tab — new sports channels first.
+        return _newFirst(all.where(_isSportChannel).toList());
       default:
         // Fallback
         return all;
@@ -1111,6 +1094,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     // Sort by custom featured order defined in Admin Portal
     featured.sort((a, b) => a.featuredOrder.compareTo(b.featuredOrder));
 
+    // Channels the owner published in the last two weeks. Shown in their own
+    // row above the featured carousel so a new channel never gets buried in
+    // a 368-row catalogue.
+    final freshChannels = _newChannels(fullChannels).take(12).toList();
+
     // Show up to 5 featured items
     final slideChannels = featured.take(5).toList();
 
@@ -1128,6 +1116,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
+        // ── NEW CHANNELS ────────────────────────────────────────────────────
+        // Sits above everything else, including the featured carousel, so a
+        // channel the owner just published is the first thing on the page.
+        if (_searchController.text.trim().isEmpty && freshChannels.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _buildNewChannelsRow(context, s, freshChannels, fullChannels, pad, isTv),
+          ),
+
         if (_navIndex == 1) // Movies Tab Cinematic Header
           SliverToBoxAdapter(
             child: _buildMovieCinematicHeader(s, groups.keys.toList(), pad),
@@ -1645,6 +1641,225 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 : _buildGridChannelTile(context, s, allChannels, sectionChannels[index], animMs),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Horizontal strip of channels the owner published in the last two weeks.
+  ///
+  /// Deliberately sits above the featured carousel: a channel added from the
+  /// admin portal is the thing the owner wants to see, and it would otherwise
+  /// be buried among hundreds of bundled rows.
+  Widget _buildNewChannelsRow(
+    BuildContext context,
+    AppStrings s,
+    List<Channel> fresh,
+    List<Channel> allChannels,
+    double pad,
+    bool isTv,
+  ) {
+    final cardWidth = isTv ? 170.0 : 116.0;
+    final cardHeight = isTv ? 180.0 : 132.0;
+
+    return Padding(
+      padding: EdgeInsets.only(top: isTv ? 8 : 4, bottom: isTv ? 24 : 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: pad),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: isTv ? 24 : 18,
+                  decoration: BoxDecoration(
+                    color: _accent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  s.newChannelsLabel,
+                  style: AppTheme.withRabarIfKurdish(
+                    s.locale,
+                    TextStyle(
+                      fontSize: isTv ? 20 : 15,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: _accent.withOpacity(0.18),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: _accent.withOpacity(0.45)),
+                  ),
+                  child: Text(
+                    '${fresh.length}',
+                    style: AppTheme.withRabarIfKurdish(
+                      s.locale,
+                      TextStyle(
+                        fontSize: isTv ? 13 : 11,
+                        fontWeight: FontWeight.w800,
+                        color: _accent,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(height: isTv ? 14 : 10),
+          SizedBox(
+            height: cardHeight,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.symmetric(horizontal: pad),
+              itemCount: fresh.length,
+              separatorBuilder: (_, __) => SizedBox(width: isTv ? 16 : 10),
+              itemBuilder: (context, index) {
+                final ch = fresh[index];
+                return _buildNewChannelCard(context, s, allChannels, ch, cardWidth, isTv);
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNewChannelCard(
+    BuildContext context,
+    AppStrings s,
+    List<Channel> allChannels,
+    Channel channel,
+    double width,
+    bool isTv,
+  ) {
+    const radius = 18.0;
+    final focused = isTv && _focusedChannel == channel;
+
+    return RepaintBoundary(
+      child: SizedBox(
+        width: width,
+        child: GestureDetector(
+          onTap: () => _openPlayer(allChannels, channel),
+          onLongPress: () {
+            final favs = ref.read(favoritesProvider.notifier);
+            final wasFav = favs.isFavorite(channel);
+            favs.toggle(channel);
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+              content: Text(wasFav
+                  ? '${channel.name} removed from favorites'
+                  : '${channel.name} saved to favorites'),
+              duration: const Duration(seconds: 2),
+            ));
+          },
+          child: Focus(
+            onFocusChange: (f) {
+              if (f && mounted) {
+                setState(() => _focusedChannel = channel);
+                _extractPalette(channel.logo);
+              }
+            },
+            child: Column(
+              children: [
+                Expanded(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(radius),
+                      color: const Color(0xFF141A22).withOpacity(0.85),
+                      border: Border.all(
+                        color: focused ? _accent : _accent.withOpacity(0.35),
+                        width: focused ? 2.5 : 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _accent.withOpacity(focused ? 0.4 : 0.14),
+                          blurRadius: focused ? 20 : 10,
+                          spreadRadius: focused ? 1 : 0,
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(radius),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: ChannelLogoImage(
+                              logo: channel.logo,
+                              channelName: channel.name,
+                              width: double.infinity,
+                              height: double.infinity,
+                              fit: BoxFit.contain,
+                              fallback: Icon(
+                                Icons.tv_rounded,
+                                color: Colors.white24,
+                                size: isTv ? 34 : 26,
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            top: 6,
+                            left: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _accent,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                'NEW',
+                                style: AppTheme.withRabarIfKurdish(
+                                  s.locale,
+                                  const TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.black,
+                                    letterSpacing: 0.6,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  channel.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppTheme.withRabarIfKurdish(
+                    s.locale,
+                    TextStyle(
+                      fontSize: isTv ? 13 : 11,
+                      fontWeight: focused ? FontWeight.w900 : FontWeight.w600,
+                      color: focused ? Colors.white : Colors.white70,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

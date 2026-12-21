@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!-- Window background shown while the Flutter engine starts and before the
+     first frame is drawn. Matches the app's own background (0xFF090B10) with
+     the brand mark centred, so a cold start no longer flashes white and the
+     user sees the app open instead of a blank screen. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="?android:colorBackground" />
-
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
+    <item android:drawable="@color/launch_background" />
+    <item>
         <bitmap
             android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+            android:src="@drawable/app_logo" />
+    </item>
 </layer-list>

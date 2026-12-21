@@ -154,6 +154,20 @@ class MainActivity: FlutterActivity() {
     }
 
     /**
+     * Batch form of [isPackageInstalled]. The Dart side used to call the
+     * single-package method once per entry of a ~40 name blacklist, and the
+     * whole app waited on that loop before drawing anything. One round trip
+     * over the list keeps startup instant.
+     */
+    private fun installedPackages(packageNames: List<String>): List<String> {
+        val found = ArrayList<String>()
+        for (pkg in packageNames) {
+            if (isPackageInstalled(pkg)) found.add(pkg)
+        }
+        return found
+    }
+
+    /**
      * Native OS-level VPN and Proxy detection.
      * Uses ConnectivityManager + NetworkCapabilities — the most reliable method on Android.
      * Also checks system proxy properties which packet sniffers like HttpCanary set.
@@ -216,6 +230,10 @@ class MainActivity: FlutterActivity() {
                 } else {
                     result.error("INVALID_ARGUMENT", "packageName is required", null)
                 }
+            } else if (call.method == "installedPackages") {
+                // Batch: one call for the whole blacklist instead of ~40.
+                val names = call.argument<List<String>>("packageNames") ?: emptyList()
+                result.success(installedPackages(names))
             } else if (call.method == "installApk") {
                 val apkPath = call.argument<String>("apkPath")
                 if (apkPath != null) {

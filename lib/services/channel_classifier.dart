@@ -90,6 +90,27 @@ class ChannelClassifier {
   /// How long a freshly added channel keeps its NEW badge.
   static const Duration newWindow = Duration(days: 14);
 
+  /// Groups that are "news". Matched against the group name only, because the
+  /// catalogue calls this section plain `News` while the Arabic and Kurdish
+  /// builds of a playlist may spell it their own way.
+  static final RegExp _newsGroup = RegExp(
+    r'(^|\W)(news\w*|noticias|nachrichten|haberler?)($|\W)|أخبار|الاخبار|هەواڵ|نووێژ',
+  );
+
+  /// True when [group] is a news category.
+  static bool isNewsGroup(String group) => _newsGroup.hasMatch(group.toLowerCase().trim());
+
+  /// Sorts group names so the news categories sit at the top of the page.
+  ///
+  /// The owner asked for news first; everything else keeps the order it
+  /// already had, so this is the only rule the dashboard has to know about.
+  /// Being stable, it only ever lifts news — it never reshuffles the rest.
+  static List<String> newsFirst(List<String> groups) {
+    final news = groups.where(isNewsGroup).toList();
+    if (news.isEmpty) return groups;
+    return [...news, ...groups.where((g) => !isNewsGroup(g))];
+  }
+
   /// True when [c] was added recently enough to be surfaced at the top of the
   /// home page. Bundled catalogue rows carry `addedAt == 0`, so they are never
   /// "new" — only channels the owner actually published are.

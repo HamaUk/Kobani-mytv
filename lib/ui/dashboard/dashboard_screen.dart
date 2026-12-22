@@ -1201,7 +1201,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     // Show up to 5 featured items
     final slideChannels = featured.take(5).toList();
 
-    // Prepare sorted groups based on Admin preference (with M3U fallback)
+    // Prepare sorted groups based on Admin preference (with M3U fallback).
+    // News categories are lifted to the top afterwards, keeping the admin
+    // order intact for every other section.
     final originalKeys = groups.keys.toList();
     final sortedGroupEntries = groups.entries.toList()..sort((a, b) {
       final ga = managedGroups.firstWhere((g) => g.name == a.key, orElse: () => ChannelGroup(key: '', name: a.key, order: 999999));
@@ -1209,6 +1211,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       if (ga.order != gb.order) return ga.order.compareTo(gb.order);
       return originalKeys.indexOf(a.key).compareTo(originalKeys.indexOf(b.key));
     });
+
+    // News first: lift the news sections above the rest. Everything else keeps
+    // the order the admin portal / M3U file gave it.
+    final newsNames = sortedGroupEntries
+        .map((e) => e.key)
+        .where(ChannelClassifier.isNewsGroup)
+        .toSet();
+    final orderedGroupEntries = newsNames.isEmpty
+        ? sortedGroupEntries
+        : <MapEntry<String, List<Channel>>>[
+            ...sortedGroupEntries.where((e) => newsNames.contains(e.key)),
+            ...sortedGroupEntries.where((e) => !newsNames.contains(e.key)),
+          ];
 
     final heroChannel = _focusedChannel ?? (filteredFlat.isNotEmpty ? filteredFlat.first : null);
 
@@ -1250,7 +1265,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               ),
             ),
           ),
-        ...sortedGroupEntries.asMap().entries.map((groupEntry) {
+        ...orderedGroupEntries.asMap().entries.map((groupEntry) {
           final i = groupEntry.key;
           final entry = groupEntry.value;
           return SliverToBoxAdapter(
@@ -2270,7 +2285,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         final favorites = ref.watch(favoritesProvider);
         final toGroup = _channelsForNav(all, favorites, []);
         final groups = _groupMap(toGroup);
-        final sortedKeys = groups.keys.toList();
+        // News categories lead the rail, matching the main page order.
+        final sortedKeys = ChannelClassifier.newsFirst(groups.keys.toList());
         final selected = _selectedTvGroup;
 
         return Column(
@@ -2344,7 +2360,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   /// Ghosten-exact dual-pane: left groups (flex 2) + right channel grid (flex 3)
   Widget _buildTvDualPaneView(AppStrings s, List<Channel> channels, AppSettingsData settings) {
     final groups = _groupMap(channels);
-    final sortedKeys = groups.keys.toList();
+    // News categories lead the group column, matching the main page order.
+    final sortedKeys = ChannelClassifier.newsFirst(groups.keys.toList());
     final displayChannels = _selectedTvGroup == null
         ? channels
         : groups[_selectedTvGroup] ?? [];

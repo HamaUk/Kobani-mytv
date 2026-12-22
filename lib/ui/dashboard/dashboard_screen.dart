@@ -37,6 +37,7 @@ import '../player/player_screen.dart';
 import '../player/movie_player_page.dart';
 import '../settings/settings_screen.dart';
 import 'movie_details_screen.dart';
+import 'landscape_dashboard.dart';
 import '../../services/update_service.dart';
 import '../../widgets/update_prompt_dialog.dart';
 import '../../services/analytics_service.dart';
@@ -215,6 +216,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       MaterialPageRoute(builder: (context) => const SettingsScreen()),
     );
     if (mounted) ref.invalidate(appUiSettingsProvider);
+  }
+
+  /// The landscape dashboard's own section key for the tab that is open, so
+  /// rotating the phone lands on the same part of the library.
+  String get _landscapeSection {
+    switch (_navIndex) {
+      case 1:
+        return LandscapeDashboard.moviesSection;
+      case 2:
+        return LandscapeDashboard.sportSection;
+      default:
+        return LandscapeDashboard.liveSection;
+    }
   }
 
   /// Movie / sport classification now lives in [ChannelClassifier] so the
@@ -671,6 +685,25 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         }
 
         final heroImage = _focusedChannel?.logo ?? (filtered.isNotEmpty ? filtered.first.logo : null);
+
+        // Landscape gets its own layout: a rail, a category row, a card grid
+        // and a preview panel. Portrait keeps the shell below untouched.
+        if (!portrait) {
+          return PopScope(
+            // Back is handled here so the "Press Back twice to exit"
+            // preference can either close the app or do nothing at all.
+            canPop: false,
+            onPopInvokedWithResult: _handleBackPress,
+            child: LandscapeDashboard(
+              channels: channels,
+              initialSection: _landscapeSection,
+              onOpenChannel: (c) => _openPlayer(channels, c),
+              onOpenSettings: _openSettings,
+              banner: const _GlobalAnnouncementTicker(),
+            ),
+          );
+        }
+
 
         return PopScope(
           // Back is handled here so the "Press Back twice to exit" preference

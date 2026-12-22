@@ -1721,4 +1721,46 @@ class AppStrings {
     if (isSorani) return 'کەناڵەکان نوێکرانەوە';
     return 'Channels refreshed';
   }
+
+  // ── Landscape dashboard ──────────────────────────────────────────────────
+
+  /// First category chip: shows every channel in the section.
+  String get allLabel {
+    if (isArabic) return 'الكل';
+    if (isKurmanji) return 'Hemû';
+    if (isSorani) return 'هەموو';
+    return 'All';
+  }
+
+  /// Empty state when a search matches nothing.
+  String get nothingFound {
+    if (isArabic) return 'لا نتائج';
+    if (isKurmanji) return 'Tu encam nîne';
+    if (isSorani) return 'هیچ ئەنجامێک نییە';
+    return 'Nothing found';
+  }
+
+  /// Second line of the empty search state, inviting a different query.
+  String get tryAnotherName {
+    if (isArabic) return 'جرّب اسمًا آخر للقناة.';
+    if (isKurmanji) return 'Navê qenalekî din biceribîne.';
+    if (isSorani) return 'ناوێکی ترى کەناڵ تاقی بکەرەوە.';
+    return 'Try another channel name.';
+  }
+
+  /// Label for the channel that follows the selected one in the list.
+  String get nextChannelLabel {
+    if (isArabic) return 'التالي';
+    if (isKurmanji) return 'Paşê';
+    if (isSorani) return 'دواتر';
+    return 'Next';
+  }
+
+  /// Action that opens the details page of a film.
+  String get movieDetailsTitle {
+    if (isArabic) return 'التفاصيل';
+    if (isKurmanji) return 'Hûrgilî';
+    if (isSorani) return 'وردەکارییەکان';
+    return 'Details';
+  }
 }

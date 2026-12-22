@@ -992,11 +992,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             ),
           ),
           const SizedBox(width: 8),
-          // The logo used to sit here inside a bordered glass box and open the
-          // admin portal on repeated taps. Both are gone: the top bar now holds
-          // only the settings button and the search toggle, and the admin portal
-          // is reached from the settings footer instead.
-          const Spacer(),
+          // Centered brand mark — plain logo only, no glass box or border around
+          // it, and no tap gesture (the admin portal opens from the settings
+          // footer instead).
+          if (!landscape)
+            Expanded(
+              child: SizedBox(
+                height: 44,
+                child: Center(
+                  child: KobaniWordmark(height: 26),
+                ),
+              ),
+            )
+          else
+            const Spacer(),
           const SizedBox(width: 8),
           // Glass Search Toggle
           _glassContainer(

@@ -1285,6 +1285,42 @@ class AppStrings {
     return 'Playback & Device';
   }
 
+  /// Label for the manual device-mode override (touch UI vs TV remote UI).
+  String get deviceModeTitle {
+    if (isArabic) return 'وضع الجهاز';
+    if (isKurmanji) return 'Moda Amûrê';
+    if (isSorani) return 'دۆخی ئامێر';
+    return 'Device mode';
+  }
+
+  String get deviceModeSub {
+    if (isArabic) return 'اختر واجهة اللمس أو واجهة التلفاز';
+    if (isKurmanji) return 'Navrûna destan an ya TV-ê hilbijêre';
+    if (isSorani) return 'ڕووکاری دەستکاری یان تەلەفزیۆن هەڵبژێرە';
+    return 'Choose the touch interface or the TV remote interface';
+  }
+
+  String get deviceModeTouch {
+    if (isArabic) return 'لمس (سيارة / هاتف / تابلت)';
+    if (isKurmanji) return 'Dest (erebe / têlefon / tablet)';
+    if (isSorani) return 'دەست (ئۆتۆمبێل / مۆبایل / تابلێت)';
+    return 'Touch (car / phone / tablet)';
+  }
+
+  String get deviceModeTv {
+    if (isArabic) return 'تلفاز (ريموت)';
+    if (isKurmanji) return 'TV (kontrol)';
+    if (isSorani) return 'تەلەفزیۆن (کۆنترۆڵ)';
+    return 'TV (remote control)';
+  }
+
+  String get deviceModeRestartHint {
+    if (isArabic) return 'أعد تشغيل التطبيق لتطبيق الوضع الجديد.';
+    if (isKurmanji) return 'Sepanê ji nû ve dest pê bike da ku moda nû were sepandin.';
+    if (isSorani) return 'ئەپەکە دووبارە دەست پێ بکەرەوە بۆ جێبەجێکردنی دۆخی نوێ.';
+    return 'Restart the app to apply the new mode.';
+  }
+
   String get settingsHeroTagline {
     if (isArabic) return 'خصّص طريقة ظهور BRUSK 4K وتشغيله';
     if (isKurmanji) return 'BRUSK 4K li gorî xwe biguherîne';

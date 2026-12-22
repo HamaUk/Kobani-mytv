@@ -17,6 +17,7 @@ import 'pages/manual_sort_settings_page.dart';
 import 'pages/language_settings_page.dart';
 import 'pages/playback_settings_page.dart';
 import 'pages/diagnostic_settings_page.dart';
+import 'pages/device_mode_settings_page.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -194,6 +195,18 @@ class SettingsScreen extends ConsumerWidget {
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(builder: (_) => const DiagnosticSettingsPage()),
+                            ),
+                          ),
+                          const SettingsRowDivider(),
+                          SettingsNavTile(
+                            title: s.deviceModeTitle,
+                            subtitle: s.deviceModeSub,
+                            icon: Icons.devices_other_rounded,
+                            iconColor: const Color(0xFF30D158),
+                            accent: accent,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const DeviceModeSettingsPage()),
                             ),
                           ),
                         ],

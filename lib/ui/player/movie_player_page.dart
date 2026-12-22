@@ -14,6 +14,7 @@ import '../../widgets/update_prompt_dialog.dart';
 import '../../l10n/app_strings.dart';
 import '../../services/playlist_service.dart';
 import '../../services/analytics_service.dart';
+import '../../services/platform_service.dart';
 
 
 class MoviePlayerPage extends ConsumerStatefulWidget {
@@ -88,12 +89,8 @@ class _MoviePlayerPageState extends ConsumerState<MoviePlayerPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final isTv = MediaQuery.of(context).size.shortestSide >= 600;
-      if (!isTv) {
-        SystemChrome.setPreferredOrientations([
-          DeviceOrientation.landscapeLeft,
-          DeviceOrientation.landscapeRight,
-        ]);
-      }
+      // Left untouched on fixed-landscape panels such as a car head unit.
+      applyPreferredOrientations(landscape: true, isTvLayout: isTv);
     });
 
     _resetHideTimer();
@@ -146,9 +143,7 @@ class _MoviePlayerPageState extends ConsumerState<MoviePlayerPage> {
     if (!mounted) return true;
     // Smart reset: Only force portrait on exit for phones
     final isTv = MediaQuery.of(context).size.shortestSide >= 600;
-    if (!isTv) {
-      await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    }
+    await applyPreferredOrientations(landscape: false, isTvLayout: isTv);
     return true;
   }
 
@@ -398,14 +393,9 @@ class _MoviePlayerPageState extends ConsumerState<MoviePlayerPage> {
                             _isFullscreen = !_isFullscreen;
                           });
                           if (_isFullscreen) {
-                            SystemChrome.setPreferredOrientations([
-                              DeviceOrientation.landscapeLeft,
-                              DeviceOrientation.landscapeRight,
-                            ]);
+                            applyPreferredOrientations(landscape: true, isTvLayout: false);
                           } else {
-                            SystemChrome.setPreferredOrientations([
-                              DeviceOrientation.portraitUp,
-                            ]);
+                            applyPreferredOrientations(landscape: false, isTvLayout: false);
                           }
                         }),
                       ],

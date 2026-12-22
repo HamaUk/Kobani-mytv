@@ -3,8 +3,6 @@ package com.kobani4k.app
 import android.app.UiModeManager
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import androidx.media3.common.util.UnstableApi
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -61,19 +59,39 @@ class MainActivity: FlutterActivity() {
         }
     }
 
+    /**
+     * Car head-unit / IVI detection (BYD DiLink, Android Automotive, Chinese
+     * aftermarket units). These screens look exactly like a TV box to the
+     * heuristics below — no telephony, no battery, wide landscape panel — but
+     * they are touch-first and must keep the normal touch UI instead of being
+     * pushed into the D-pad TV shell.
+     */
+    private fun isAutomotiveDevice(): Boolean = DeviceEnvironment.isAutomotive(this)
+
     /// Comprehensive TV / STB detection covering both certified Android TV / Google TV
     /// and non-certified AOSP TV boxes (e.g. "MY TV", "MyTV", "X96", "TX3", "T95", "H96", etc.)
     private fun isTelevisionDevice(): Boolean {
-        // 1. Check user preference if manually forced to TV or Phone
+        // 1. A mode picked by hand on the Device mode settings page always wins.
+        //    Onboarding also stores `device_mode`, so only the explicit flag is
+        //    trusted here: a stale auto-detected "tv" from an older build (which
+        //    read every car head unit as a TV box) must not win over the
+        //    automotive check below.
         try {
-            val prefs = getSharedPreferences("FlutterSharedPreferences", android.content.Context.MODE_PRIVATE)
-            val forcedMode = prefs.getString("flutter.device_mode", null) ?: prefs.getString("device_mode", null)
-            if (forcedMode == "tv") return true
-            if (forcedMode == "phone") {
-                // If explicitly set to phone, only honor it if it has touchscreen hardware (actual phone/tablet)
-                val hasTouch = packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-                if (hasTouch) return false
+            if (DeviceEnvironment.forcedModeIsExplicit(this)) {
+                val forcedMode = DeviceEnvironment.forcedMode(this)
+                if (forcedMode == "tv") return true
+                if (forcedMode == "phone") {
+                    val hasTouch = packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+                    if (hasTouch || isAutomotiveDevice()) return false
+                }
             }
+        } catch (_: Exception) {}
+
+        // 1b. Car head units are touch-first: never route them into the TV shell.
+        //     This must run BEFORE the no-telephony / no-battery heuristics below,
+        //     which a car screen matches exactly.
+        try {
+            if (isAutomotiveDevice()) return false
         } catch (_: Exception) {}
 
         // 2. Official Android TV / Leanback feature checks
@@ -171,48 +189,11 @@ class MainActivity: FlutterActivity() {
      * Native OS-level VPN and Proxy detection.
      * Uses ConnectivityManager + NetworkCapabilities — the most reliable method on Android.
      * Also checks system proxy properties which packet sniffers like HttpCanary set.
+     *
+     * Shared with the player engine via [DeviceEnvironment] so a car head unit's
+     * "ppp0" modem interface is not mistaken for a tunnel.
      */
-    fun isVpnOrProxyActive(): Boolean {
-        // 1. Check for VPN transport and NOT_VPN capability via ConnectivityManager
-        val cm = getSystemService(CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-        val activeNetwork = cm.activeNetwork
-        if (activeNetwork != null) {
-            val caps = cm.getNetworkCapabilities(activeNetwork)
-            if (caps != null) {
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
-                    !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
-                    return true
-                }
-            }
-        }
-        // 2. Check for active network interfaces with tun/tap/ppp/pcap (packet capture proxies)
-        try {
-            val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
-            while (interfaces != null && interfaces.hasMoreElements()) {
-                val iface = interfaces.nextElement()
-                if (iface.isUp) {
-                    val name = iface.name.lowercase()
-                    if (name.contains("tun") || name.contains("tap") || name.contains("ppp") || 
-                        name.contains("pcap") || name.startsWith("utun")) {
-                        return true
-                    }
-                }
-            }
-        } catch (_: Exception) {}
-
-        // 3. Check for a system-level HTTP proxy (set by apps like HttpCanary, PCAPdroid)
-        val proxyHost = System.getProperty("http.proxyHost")
-        val proxyPort = System.getProperty("http.proxyPort")
-        if (!proxyHost.isNullOrEmpty() && !proxyPort.isNullOrEmpty()) {
-            return true
-        }
-        // 4. Check for HTTPS proxy as well
-        val httpsProxy = System.getProperty("https.proxyHost")
-        if (!httpsProxy.isNullOrEmpty()) {
-            return true
-        }
-        return false
-    }
+    fun isVpnOrProxyActive(): Boolean = DeviceEnvironment.isVpnOrProxyActive(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -221,6 +202,8 @@ class MainActivity: FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "isTelevision") {
                 result.success(isTelevisionDevice())
+            } else if (call.method == "isAutomotive") {
+                result.success(isAutomotiveDevice())
             } else if (call.method == "isVpnOrProxyActive") {
                 result.success(isVpnOrProxyActive())
             } else if (call.method == "isPackageInstalled") {

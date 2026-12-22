@@ -264,18 +264,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   /// Hands over to the dashboard, or to the native TV shell on a TV device.
   ///
-  /// The device mode is read from prefs first — probing it can cost a native
-  /// round trip plus a device_info lookup, and it is only needed once.
+  /// The decision goes through [PlatformService.getDeviceType] rather than the
+  /// raw `device_mode` pref: that pref is written here with the auto-detected
+  /// value, so a stale "tv" from an older build (which read every car head unit
+  /// as a TV box) would keep such a unit trapped in the D-pad TV shell forever.
+  /// `getDeviceType` honours a deliberate choice from the settings page,
+  /// re-checks the hardware and self-heals the stored value. Its probe is
+  /// cached, so this costs one native round trip at most.
   Future<void> _enterApp() async {
     final prefs = await SharedPreferences.getInstance();
-    final cachedMode = prefs.getString('device_mode');
-    var isTv = cachedMode == 'tv';
 
-    if (cachedMode == null) {
-      final devType = await PlatformService.getDeviceType();
-      isTv = devType == DeviceType.tv;
-      await prefs.setString('device_mode', isTv ? 'tv' : 'phone');
-    }
+    final devType = await PlatformService.getDeviceType();
+    final isTv = devType == DeviceType.tv;
+    await prefs.setString('device_mode', isTv ? 'tv' : 'phone');
 
     if (!mounted) return;
 

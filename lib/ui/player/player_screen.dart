@@ -563,9 +563,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     }
 
     final isTv = MediaQuery.of(context).size.shortestSide >= 600;
-    if (!isTv) {
-      await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-    }
+    // Car head units (BYD DiLink and friends) are fixed-landscape panels: never
+    // force them back to portrait, it only rotates and letterboxes the screen.
+    await applyPreferredOrientations(landscape: false, isTvLayout: isTv);
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     
     // After the orientation settles, reopen the stream explicitly.

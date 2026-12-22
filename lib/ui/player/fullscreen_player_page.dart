@@ -109,10 +109,8 @@ class _FullscreenPlayerPageState extends ConsumerState<FullscreenPlayerPage> {
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      SystemChrome.setPreferredOrientations([
-        DeviceOrientation.landscapeLeft,
-        DeviceOrientation.landscapeRight,
-      ]);
+      // Left untouched on fixed-landscape panels such as a car head unit.
+      applyPreferredOrientations(landscape: true, isTvLayout: false);
     });
 
     _resetHideTimer();

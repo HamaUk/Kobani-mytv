@@ -2,8 +2,6 @@ package com.kobani4k.player
 
 import android.content.Context
 import android.graphics.SurfaceTexture
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -360,35 +358,7 @@ class NativeExoPlayer(
         }
     }
 
-    private fun isVpnOrProxyActive(): Boolean {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val activeNetwork = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(activeNetwork) ?: return false
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
-            !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) return true
-
-        try {
-            val interfaces = java.net.NetworkInterface.getNetworkInterfaces()
-            while (interfaces != null && interfaces.hasMoreElements()) {
-                val iface = interfaces.nextElement()
-                if (iface.isUp) {
-                    val name = iface.name.lowercase()
-                    if (name.contains("tun") || name.contains("tap") || name.contains("ppp") || 
-                        name.contains("pcap") || name.startsWith("utun")) {
-                        return true
-                    }
-                }
-            }
-        } catch (_: Exception) {}
-
-        // Check system-level proxy properties set by sniffers like HttpCanary
-        val proxyHost = System.getProperty("http.proxyHost")
-        val proxyPort = System.getProperty("http.proxyPort")
-        if (!proxyHost.isNullOrEmpty() && !proxyPort.isNullOrEmpty()) return true
-        val httpsProxy = System.getProperty("https.proxyHost")
-        if (!httpsProxy.isNullOrEmpty()) return true
-        return false
-    }
+    private fun isVpnOrProxyActive(): Boolean = com.kobani4k.app.DeviceEnvironment.isVpnOrProxyActive(context)
 
     private fun open(url: String, headers: Map<String, String>, drmScheme: String?, drmLicense: String?) {
         // ── SECURITY: Pre-flight VPN/Proxy check ──────────────────────────

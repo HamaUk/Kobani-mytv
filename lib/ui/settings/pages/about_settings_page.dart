@@ -62,7 +62,7 @@ class AboutSettingsPage extends ConsumerWidget {
                   const Icon(Icons.info_outline_rounded, color: Colors.white70, size: 48),
                   const SizedBox(height: 16),
                   const Text(
-                    'KOBANI 4K',
+                    'BRUSK 4K',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 24,
@@ -80,7 +80,7 @@ class AboutSettingsPage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    '© 2026 KOBANI 4K. All rights reserved.',
+                    '© 2026 BRUSK 4K. All rights reserved.',
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.3), fontSize: 12),
                   ),
                 ],

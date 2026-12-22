@@ -282,7 +282,7 @@ extension _AdminOverviewTabExt on _AdminScreenState {
       // ignore: deprecated_member_use
       await Share.shareXFiles(
         [XFile(file.path, mimeType: 'application/json', name: 'optic_tv_library_$day.json')],
-        subject: 'KOBANI 4K library backup',
+        subject: 'BRUSK 4K library backup',
         text: 'Channels, groups & movies (all playlist data). Keep this file safe.',
       );
       if (mounted) _snack('Share sheet opened ÔÇö save to Downloads, Drive, or Files.');

@@ -102,7 +102,7 @@ class PocketBaseRepository {
             .addInterceptor { chain ->
                 val original = chain.request()
                 val requestWithHeaders = original.newBuilder()
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 10; KOBANI 4K TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 10; BRUSK 4K TV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
                     .header("Accept", "application/json")
                     .build()
                 chain.proceed(requestWithHeaders)

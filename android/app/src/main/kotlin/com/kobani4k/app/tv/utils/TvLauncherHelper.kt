@@ -26,7 +26,7 @@ import java.net.URL
 
 object TvLauncherHelper {
     private const val TAG = "TvLauncherHelper"
-    private const val CHANNEL_NAME = "KOBANI 4K Live"
+    private const val CHANNEL_NAME = "BRUSK 4K Live"
     private const val CHANNEL_DESC = "Featured & Live Sports Channels"
 
     suspend fun syncChannelsToHomeScreen(context: Context, channels: List<TvChannel>) = withContext(Dispatchers.IO) {

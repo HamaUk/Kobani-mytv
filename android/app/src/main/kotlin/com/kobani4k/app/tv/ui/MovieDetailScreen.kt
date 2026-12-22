@@ -145,7 +145,7 @@ fun MovieDetailScreen(
                         .padding(horizontal = 8.dp, vertical = 3.dp)
                 ) {
                     Text(
-                        text = "KOBANI 4K CINEMA",
+                        text = "BRUSK 4K CINEMA",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,

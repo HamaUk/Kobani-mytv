@@ -1,78 +1,64 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-
-/// English-only brand mark — never pass through localization.
+/// BRUSK 4K brand mark.
+///
+/// The wordmark comes from the owner's own artwork
+/// (`assets/images/brusk_wordmark.png`) instead of gradient text. The file is
+/// white-on-transparent, which is exactly how the logo is meant to sit on the
+/// app's dark background, so it is drawn as supplied — no shader or tint.
 class KobaniWordmark extends StatelessWidget {
   const KobaniWordmark({
-    super.key, 
+    super.key,
     this.height = 40,
     this.twoLine = false,
   });
 
+  /// Rendered height of the mark.
   final double height;
+
+  /// Retained for the two-line call sites. The artwork is the wide lockup, so
+  /// it is always drawn on one line.
   final bool twoLine;
+
+  /// Intrinsic aspect ratio of the wordmark artwork (1600 x 434, tightly
+  /// cropped with a hairline transparent frame). Kept in sync with the asset
+  /// so [height] alone decides the size.
+  static const double _aspect = 1600 / 434;
 
   @override
   Widget build(BuildContext context) {
-    // Made the base font size smaller as requested
-    final double fontSize = height * 0.75;
-    final double letterSpacing = height * 0.06;
+    final Widget mark = SizedBox(
+      height: height,
+      width: height * _aspect,
+      child: Image.asset(
+        'assets/images/brusk_wordmark.png',
+        height: height,
+        fit: BoxFit.contain,
+        alignment: Alignment.centerLeft,
+        filterQuality: FilterQuality.high,
+        // If the asset ever fails to load, the plain text mark keeps the UI
+        // usable instead of throwing.
+        errorBuilder: (context, error, stackTrace) => Text(
+          'BRUSK 4K',
+          style: TextStyle(
+            fontSize: height * 0.72,
+            fontWeight: FontWeight.w900,
+            letterSpacing: height * 0.06,
+            color: Colors.white,
+            height: 1.0,
+          ),
+        ),
+      ),
+    );
 
-    return ShaderMask(
-      blendMode: BlendMode.srcIn,
-      shaderCallback: (bounds) => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color(0xFF38BDF8),
-          Theme.of(context).primaryColor,
-          Color(0xFFA78BFA),
-        ],
-        stops: [0.0, 0.5, 1.0],
-      ).createShader(bounds),
-      child: twoLine
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  'KOBANI',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.orbitron(
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: letterSpacing * 1.2,
-                    height: 0.95,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '4K',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.orbitron(
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: letterSpacing * 0.1,
-                    height: 0.95,
-                  ),
-                ),
-              ],
-            )
-          : Text(
-              'KOBANI 4K',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.orbitron(
-                fontSize: fontSize,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: height * 0.12,
-                height: 1.0,
-              ),
-            ),
+    // The lockup is ~3.7:1, so the requested height can be wider than the slot
+    // it sits in (the landscape rail is only 100 px wide). FittedBox shrinks
+    // it to fit that slot, and still reports the child's intrinsic height so
+    // the IntrinsicHeight in the rail keeps working.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: mark,
     );
   }
 }
-

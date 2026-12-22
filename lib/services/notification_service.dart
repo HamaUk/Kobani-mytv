@@ -295,7 +295,7 @@ class NotificationService {
             // when the app is open too (not just in background)
             'optic_tv_channel',
             'Match Notifications',
-            channelDescription: 'Kobani 4K broadcast and match notifications.',
+            channelDescription: 'Brusk 4K broadcast and match notifications.',
             icon: 'ic_stat_logo',
             largeIcon: largeIconBitmap,
             importance: Importance.high,
@@ -373,7 +373,7 @@ class NotificationService {
     const AndroidNotificationChannel channel = AndroidNotificationChannel(
       'optic_tv_channel',
       'Match Notifications',
-      description: 'Kobani 4K broadcast and match notifications.',
+      description: 'Brusk 4K broadcast and match notifications.',
       importance: Importance.high,
     );
 

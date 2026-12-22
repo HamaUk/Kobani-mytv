@@ -336,7 +336,7 @@ const AppEngine = {
         } catch (e) {
             console.error('All fetches failed, using mock data', e);
             this.parseData([
-                { id: 1, name: 'Kobani 4K Live', group: 'Sports', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
+                { id: 1, name: 'BRUSK 4K Live', group: 'Sports', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
                 { id: 2, name: 'Kurdsat News', group: 'News', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' },
                 { id: 3, name: 'Kurdsat Kids', group: 'Kids', url: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8' }
             ]);
@@ -1023,7 +1023,7 @@ const I18nEngine = {
             'aspect': 'Aspect',
             'diagnostics': 'Diagnostics',
             'similar': 'Similar Channels',
-            'install_title': 'Install Kobani 4K',
+            'install_title': 'Install BRUSK 4K',
             'install_msg': 'Install our app on your device for a faster, full-screen native experience.',
             'install_btn': 'Install App',
             'not_now': 'Not Now',
@@ -1058,7 +1058,7 @@ const I18nEngine = {
             'aspect': 'أبعاد الشاشة',
             'diagnostics': 'التشخيص',
             'similar': 'قنوات مشابهة',
-            'install_title': 'تثبيت Kobani 4K',
+            'install_title': 'تثبيت BRUSK 4K',
             'install_msg': 'قم بتثبيت التطبيق لتجربة أسرع وشاشة كاملة.',
             'install_btn': 'تثبيت',
             'not_now': 'ليس الآن',

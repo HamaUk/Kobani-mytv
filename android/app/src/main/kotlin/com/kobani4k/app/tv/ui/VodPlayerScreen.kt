@@ -450,7 +450,7 @@ private fun VodOsdOverlay(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        "KOBANI 4K CINEMA",
+                        "BRUSK 4K CINEMA",
                         color = UltraTokens.Accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,

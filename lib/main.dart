@@ -207,7 +207,7 @@ class _OpticTvAppState extends ConsumerState<OpticTvApp> with WidgetsBindingObse
 
     return MaterialApp(
       navigatorKey: appNavigatorKey,
-      title: 'KOBANI 4K',
+      title: 'BRUSK 4K',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkThemeForUi(uiLocale, settings.gradientPreset),
       locale: const Locale('en'),
@@ -306,7 +306,7 @@ class _OpticTvAppState extends ConsumerState<OpticTvApp> with WidgetsBindingObse
               ),
               const SizedBox(height: 14),
               const Text(
-                'We have detected an active VPN/Proxy or a network analysis application installed on your device. To protect our servers and your privacy, please disconnect your VPN and remove any sniffing tools to continue using KOBANI 4K:',
+                'We have detected an active VPN/Proxy or a network analysis application installed on your device. To protect our servers and your privacy, please disconnect your VPN and remove any sniffing tools to continue using BRUSK 4K:',
                 style: TextStyle(color: Colors.white70, fontSize: 15, height: 1.4),
                 textAlign: TextAlign.center,
               ),

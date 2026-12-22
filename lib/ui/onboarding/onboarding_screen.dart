@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/app_locale_provider.dart';
 import '../../services/platform_service.dart';
+import '../../widgets/kobani_wordmark.dart';
 import '../dashboard/dashboard_screen.dart';
 
 /// ─────────────────────────────────────────────────────────────────────────────
@@ -16,7 +17,7 @@ import '../dashboard/dashboard_screen.dart';
 ///
 ///  Two pages behind an animated cinematic backdrop:
 ///
-///    0 · hero   — floating logo in orbiting rings, the KOBANI 4K wordmark,
+///    0 · hero   — floating logo in orbiting rings, the BRUSK 4K wordmark,
 ///                 the tagline and three capability pills.
 ///    1 · locale — a glass globe and the four language cards.
 ///
@@ -576,44 +577,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
   }
 
   Widget _wordmark() {
-    return FittedBox(
+    // The BRUSK 4K lockup supplied by the owner, replacing the old gradient
+    // text + "4K" pill.
+    return const FittedBox(
       fit: BoxFit.scaleDown,
-      child: Row(
-        textDirection: TextDirection.ltr,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            'KOBANI',
-            style: GoogleFonts.orbitron(
-              color: Colors.white,
-              fontSize: 30,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 4,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(9),
-              gradient: const LinearGradient(
-                colors: [Color(0xFF00C6FF), Color(0xFF246BFF)],
-              ),
-              boxShadow: [
-                BoxShadow(color: primary.withOpacity(.35), blurRadius: 16),
-              ],
-            ),
-            child: Text(
-              '4K',
-              style: GoogleFonts.orbitron(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: KobaniWordmark(height: 40),
     );
   }
 

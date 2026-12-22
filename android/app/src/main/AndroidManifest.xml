@@ -16,7 +16,7 @@
     <uses-feature android:name="android.hardware.type.television" android:required="false" />
 
     <application
-        android:label="KOBANI 4K"
+        android:label="BRUSK 4K"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:banner="@mipmap/ic_launcher"

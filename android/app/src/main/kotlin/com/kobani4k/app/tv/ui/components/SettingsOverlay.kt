@@ -787,7 +787,7 @@ private fun AboutSection(appLanguage: String) {
             Spacer(Modifier.height(12.dp))
             Row {
                 Text(
-                    "KOBANI ",
+                    "BRUSK ",
                     color = cardTextColor,
                     fontSize = 24.sp,
                     fontWeight = FontWeight.Black,

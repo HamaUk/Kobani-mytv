@@ -72,4 +72,4 @@ jobs:
           VERSION=$(grep '^version: ' pubspec.yaml | cut -d ' ' -f 2 | cut -d '+' -f 1)
           TAG_NAME="v${VERSION}-b${{ github.run_number }}"
           echo "Creating Release $TAG_NAME..."
-          gh release create "$TAG_NAME" build/app/outputs/flutter-apk/app-release.apk --title "KOBANI 4K $TAG_NAME" --notes "Automated build #${{ github.run_number }} of version $VERSION"
+          gh release create "$TAG_NAME" build/app/outputs/flutter-apk/app-release.apk --title "BRUSK 4K $TAG_NAME" --notes "Automated build #${{ github.run_number }} of version $VERSION"

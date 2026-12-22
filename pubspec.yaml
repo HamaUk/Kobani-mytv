@@ -85,9 +85,9 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: assets/images/flut.png
+  image_path: assets/images/brusk_app_icon.png
   adaptive_icon_background: "#000000"
-  adaptive_icon_foreground: assets/images/flut.png
+  adaptive_icon_foreground: assets/images/brusk_app_icon.png
   remove_alpha_ios: true
 
 flutter:
@@ -97,6 +97,8 @@ flutter:
     - assets/catalogue/
     - assets/images/flut.png
     - assets/images/logo.png
+    - assets/images/brusk_wordmark.png
+    - assets/images/brusk_app_icon.png
     - assets/images/flixy/
   fonts:
     - family: Rabar

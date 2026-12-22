@@ -24,7 +24,7 @@ object TvUpdateManager {
         }
 
         val request = DownloadManager.Request(Uri.parse(apkUrl))
-            .setTitle("Downloading KOBANI 4K Update")
+            .setTitle("Downloading BRUSK 4K Update")
             .setDescription("Downloading the latest version...")
             .setDestinationInExternalFilesDir(appContext, Environment.DIRECTORY_DOWNLOADS, fileName)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)

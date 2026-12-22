@@ -161,7 +161,7 @@ class TvMainActivity : ComponentActivity() {
                                 showUpdateDialog = null 
                             },
                             title = { androidx.tv.material3.Text("New Update Available") },
-                            text = { androidx.tv.material3.Text("An important update is available for KOBANI 4K. Please update for the best experience.") },
+                            text = { androidx.tv.material3.Text("An important update is available for BRUSK 4K. Please update for the best experience.") },
                             confirmButton = {
                                 androidx.tv.material3.Button(onClick = {
                                     sharedPrefs.edit().putString("dismissed_update_url", updateInfo.apkUrl).apply()

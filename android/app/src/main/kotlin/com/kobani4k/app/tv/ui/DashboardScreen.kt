@@ -477,14 +477,14 @@ private fun DashboardHeader(appLanguage: String, activeNav: String) {
             // App Logo
             Image(
                 painter = painterResource(id = com.kobani4k.app.R.drawable.app_logo),
-                contentDescription = "KOBANI 4K Logo",
+                contentDescription = "BRUSK 4K Logo",
                 modifier = Modifier.size(36.dp)
             )
 
             Spacer(Modifier.width(14.dp))
 
             Text(
-                "KOBANI",
+                "BRUSK",
                 color = UltraTokens.Text,
                 fontSize = 19.sp,
                 fontWeight = FontWeight.ExtraBold,

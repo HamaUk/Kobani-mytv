@@ -14,7 +14,7 @@ class AppStrings {
   bool get isKurmanji => locale.languageCode == 'kmr';
   bool get isSorani => locale.languageCode == 'ckb' || (!isEnglish && !isKurmanji && !isArabic);
 
-  String get appBrand => 'KOBANI 4K';
+  String get appBrand => 'BRUSK 4K';
 
   String get appTagline {
     if (isArabic) return 'ترفيه مميز';
@@ -248,7 +248,7 @@ class AppStrings {
     return 'Shorter animations';
   }
 
-  String get aboutTitle => 'KOBANI 4K';
+  String get aboutTitle => 'BRUSK 4K';
 
   String get aboutSub {
     if (isArabic) return 'الإصدار 1.2.0 · IPTV';

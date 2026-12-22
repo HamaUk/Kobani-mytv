@@ -54,7 +54,7 @@ class TvMainActivity : ComponentActivity() {
         try {
             Aptabase.instance.initialize(applicationContext, "A-EU-6309896811")
             Aptabase.instance.trackEvent("app_started_tv")
-            com.brusk.app.tv.data.PocketBaseRepository().postAnalyticsEvent("app_open", context = applicationContext)
+            com.brusk.app.tv.data.RtdbRepository().postAnalyticsEvent("app_open", context = applicationContext)
         } catch (e: Exception) {
             android.util.Log.e("Aptabase", "Failed to initialize Aptabase", e)
         }
@@ -131,7 +131,7 @@ class TvMainActivity : ComponentActivity() {
                             .background(MaterialTheme.colorScheme.background)
                     ) {
                     var showUpdateDialog by remember { mutableStateOf<com.brusk.app.tv.data.AppUpdateInfo?>(null) }
-                    val repo = remember { com.brusk.app.tv.data.PocketBaseRepository() }
+                    val repo = remember { com.brusk.app.tv.data.RtdbRepository() }
                     
                     LaunchedEffect(Unit) {
                         val update = repo.checkAppUpdate()

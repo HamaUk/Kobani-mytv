@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 part of '../admin_screen.dart';
 
 extension _AdminOverviewTabExt on _AdminScreenState {
@@ -14,7 +13,7 @@ extension _AdminOverviewTabExt on _AdminScreenState {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
         children: [
-          StreamBuilder<DatabaseEvent>(
+          StreamBuilder<RtdbEvent>(
             stream: _playlistRef.onValue,
             builder: (context, snapPl) {
               if (snapPl.connectionState == ConnectionState.waiting && !snapPl.hasData) {
@@ -33,7 +32,7 @@ extension _AdminOverviewTabExt on _AdminScreenState {
               final channels = _parsePlaylist(pl);
               _sortChannelEntries(channels);
 
-              return StreamBuilder<DatabaseEvent>(
+              return StreamBuilder<RtdbEvent>(
                 stream: _groupsRef.onValue,
                 builder: (context, snapG) {
                   int gCount = 0;
@@ -175,15 +174,15 @@ extension _AdminOverviewTabExt on _AdminScreenState {
 
   Widget _buildFeaturedManager(List<MapEntry<dynamic, dynamic>> allChannels) {
     final featured = allChannels.where((e) {
-      final val = e.value as Map;
-      return val['featured'] == true;
+      final val = rtdbMap(e.value);
+      return rtdbBool(val['featured']);
     }).toList();
 
     // Sort by existing order if available
     featured.sort((a, b) {
-      final ordA = (a.value as Map)['featured_order'] ?? 999;
-      final ordB = (b.value as Map)['featured_order'] ?? 999;
-      return (ordA as int).compareTo(ordB as int);
+      final ordA = rtdbInt(rtdbMap(a.value)['featured_order'], 999);
+      final ordB = rtdbInt(rtdbMap(b.value)['featured_order'], 999);
+      return ordA.compareTo(ordB);
     });
 
     return Column(
@@ -229,7 +228,7 @@ extension _AdminOverviewTabExt on _AdminScreenState {
               onReorder: (oldIndex, newIndex) => _reorderFeatured(featured, oldIndex, newIndex),
               itemBuilder: (context, i) {
                 final e = featured[i];
-                final val = e.value as Map;
+                final val = rtdbMap(e.value);
                 return ListTile(
                   key: ValueKey('feat_${e.key}'),
                   leading: ClipRRect(
@@ -271,8 +270,8 @@ extension _AdminOverviewTabExt on _AdminScreenState {
       final payload = <String, dynamic>{
         'opticTvBackupVersion': _AdminScreenState._backupFileVersion,
         'exportedAt': DateTime.now().toUtc().toIso8601String(),
-        'managedPlaylist': plSnap.value,
-        'channelGroups': grSnap.value ?? {},
+        'managedPlaylist': rtdbMap(plSnap.value),
+        'channelGroups': rtdbMap(grSnap.value),
       };
       final jsonStr = const JsonEncoder.withIndent('  ').convert(payload);
       final dir = await getTemporaryDirectory();
@@ -371,8 +370,11 @@ extension _AdminOverviewTabExt on _AdminScreenState {
       }
       groupsRaw ??= <String, dynamic>{};
 
-      await _playlistRef.set(playlist);
-      await _groupsRef.set(Map<Object?, Object?>.from(groupsRaw as Map));
+      // Both nodes are replaced wholesale. A backup written as a JSON array is
+      // converted to the keyed-object shape the Realtime Database stores, so a
+      // restore of an older file cannot leave list indices behind.
+      await _playlistRef.set(_playlistNodeForRestore(playlist));
+      await _groupsRef.set(rtdbMap(groupsRaw));
 
       if (mounted) _snack('Import complete ÔÇö playlist & groups restored.');
     } catch (e) {
@@ -382,5 +384,19 @@ extension _AdminOverviewTabExt on _AdminScreenState {
     }
   }
 
-
+  /// Normalises the `managedPlaylist` section of a backup file into the
+  /// keyed-object node the Realtime Database expects. Arrays are re-keyed by
+  /// their index, which is what the database does with a list anyway.
+  Map<String, dynamic> _playlistNodeForRestore(dynamic playlist) {
+    if (playlist is Map) return rtdbMap(playlist);
+    if (playlist is List) {
+      final out = <String, dynamic>{};
+      for (var i = 0; i < playlist.length; i++) {
+        final row = playlist[i];
+        if (row is Map) out['$i'] = rtdbMap(row);
+      }
+      return out;
+    }
+    return <String, dynamic>{};
+  }
 }

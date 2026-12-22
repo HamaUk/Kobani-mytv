@@ -16,6 +16,7 @@ import 'providers/app_locale_provider.dart';
 import 'providers/session_provider.dart';
 import 'providers/ui_settings_provider.dart';
 import 'services/notification_service.dart';
+import 'services/rtdb.dart';
 import 'services/settings_service.dart';
 import 'services/analytics_service.dart';
 import 'services/auth_service.dart';
@@ -95,8 +96,13 @@ Future<void> _bootstrapServices() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    // Opens the Realtime Database (admin playlist, announcement, update record,
+    // broadcast alerts) with its on-disk cache and releases any listener that
+    // was created while Firebase was still starting.
+    await Rtdb.initialize();
   } catch (e) {
     debugPrint('Firebase initialization failed: $e');
+    Rtdb.markUnavailable();
   }
 
   // Aptabase Analytics Initialization

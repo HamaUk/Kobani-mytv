@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 part of '../admin_screen.dart';
 
 extension _AdminPublishTabExt on _AdminScreenState {
@@ -119,7 +118,7 @@ extension _AdminPublishTabExt on _AdminScreenState {
                 if (_publishShelf == _PublishShelf.custom) ...[
                   const SizedBox(height: 14),
                   // Intelligent Category Autocomplete
-                  StreamBuilder<DatabaseEvent>(
+                  StreamBuilder<RtdbEvent>(
                     stream: _playlistRef.onValue,
                     builder: (context, snapshot) {
                       final List<String> options = [];
@@ -270,14 +269,13 @@ extension _AdminPublishTabExt on _AdminScreenState {
 
 
   Widget _buildGroupQuickPick() {
-    return StreamBuilder<DatabaseEvent>(
+    return StreamBuilder<RtdbEvent>(
       stream: _groupsRef.onValue,
       builder: (context, snapshot) {
-        if (!snapshot.hasData || snapshot.data?.snapshot.value == null) return const SizedBox.shrink();
-        final value = snapshot.data!.snapshot.value;
-        if (value is! Map) return const SizedBox.shrink();
-        final names = value.entries
-            .map((e) => (e.value is Map) ? '${(e.value as Map)['name'] ?? ''}'.trim() : '')
+        final value = rtdbMap(snapshot.data?.snapshot.value);
+        if (value.isEmpty) return const SizedBox.shrink();
+        final names = value.values
+            .map((v) => rtdbString(rtdbMap(v)['name']).trim())
             .where((s) => s.isNotEmpty)
             .toSet()
             .toList()
@@ -444,74 +442,34 @@ extension _AdminPublishTabExt on _AdminScreenState {
     String? drmLicense,
   }) async {
     try {
-      final ref = _playlistRef.child(key);
       final g = group.isEmpty ? 'General' : group;
+
+      // One multi-path update instead of ~15 sequential round trips: a single
+      // write is atomic, the dashboard sees the finished record, and clearing a
+      // field is expressed by sending null for it (which deletes the node).
       final updates = <String, dynamic>{
         'name': name,
         'url': url,
         'group': g,
         'type': type ?? 'live',
         'featured': featured,
+        // Cleared fields are removed; `user_agent`/`icon_url` are the legacy
+        // aliases older records still carry.
+        'userAgent': _nonEmpty(userAgent),
+        'user_agent': _nonEmpty(userAgent),
+        'backdrop': _nonEmpty(backdrop),
+        'url2': _nonEmpty(url2),
+        'url2Name': _nonEmpty(url2Name),
+        'url3': _nonEmpty(url3),
+        'url3Name': _nonEmpty(url3Name),
+        'referer': _nonEmpty(referer),
+        'drmScheme': _nonEmpty(drmScheme),
+        'drmLicense': _nonEmpty(drmLicense),
+        'logo': _nonEmpty(logo),
+        'icon_url': _nonEmpty(logo),
       };
 
-      if (userAgent != null && userAgent.trim().isNotEmpty) {
-        updates['userAgent'] = userAgent.trim();
-      } else {
-        await ref.child('userAgent').remove();
-        await ref.child('user_agent').remove();
-      }
-
-      if (backdrop != null && backdrop.trim().isNotEmpty) {
-        updates['backdrop'] = backdrop.trim();
-      } else {
-        await ref.child('backdrop').remove();
-      }
-
-      if (url2 != null && url2.trim().isNotEmpty) {
-        updates['url2'] = url2.trim();
-      } else {
-        await ref.child('url2').remove();
-      }
-      if (url2Name != null && url2Name.trim().isNotEmpty) {
-        updates['url2Name'] = url2Name.trim();
-      } else {
-        await ref.child('url2Name').remove();
-      }
-      if (url3 != null && url3.trim().isNotEmpty) {
-        updates['url3'] = url3.trim();
-      } else {
-        await ref.child('url3').remove();
-      }
-      if (url3Name != null && url3Name.trim().isNotEmpty) {
-        updates['url3Name'] = url3Name.trim();
-      } else {
-        await ref.child('url3Name').remove();
-      }
-      
-      if (referer != null && referer.trim().isNotEmpty) {
-        updates['referer'] = referer.trim();
-      } else {
-        await ref.child('referer').remove();
-      }
-      if (drmScheme != null && drmScheme.trim().isNotEmpty) {
-        updates['drmScheme'] = drmScheme.trim();
-      } else {
-        await ref.child('drmScheme').remove();
-      }
-      if (drmLicense != null && drmLicense.trim().isNotEmpty) {
-        updates['drmLicense'] = drmLicense.trim();
-      } else {
-        await ref.child('drmLicense').remove();
-      }
-
-      await ref.update(updates);
-      final logoTrim = logo.trim();
-      if (logoTrim.isEmpty) {
-        await ref.child('logo').remove();
-        await ref.child('icon_url').remove();
-      } else {
-        await ref.update({'logo': logoTrim});
-      }
+      await _playlistRef.child(key).update(updates);
       _snack('Channel updated');
     } catch (e) {
       _snack('Error: $e', error: true);
@@ -565,5 +523,10 @@ extension _AdminPublishTabExt on _AdminScreenState {
     });
   }
 
-
+  /// Trims a form field and turns an empty value into `null`, which is how a
+  /// multi-path update expresses "delete this field".
+  static String? _nonEmpty(String? value) {
+    final trimmed = value?.trim() ?? '';
+    return trimmed.isEmpty ? null : trimmed;
+  }
 }

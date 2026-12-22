@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 part of '../admin_screen.dart';
 
 extension _AdminAccessTabExt on _AdminScreenState {
@@ -90,7 +89,7 @@ extension _AdminAccessTabExt on _AdminScreenState {
                   ],
                 ),
                 const SizedBox(height: 16),
-                StreamBuilder<DatabaseEvent>(
+                StreamBuilder<RtdbEvent>(
                   stream: _groupsRef.onValue,
                   builder: (context, snapshot) {
                     if (!snapshot.hasData || snapshot.data?.snapshot.value == null) {
@@ -104,7 +103,7 @@ extension _AdminAccessTabExt on _AdminScreenState {
                     entries = entries.where((e) {
                       final val = e.value;
                       if (val is Map) {
-                        final t = val['type'] as String? ?? 'live';
+                        final t = rtdbString(val['type'], 'live');
                         return t == _viewGroupType;
                       }
                       return _viewGroupType == 'live';
@@ -118,8 +117,8 @@ extension _AdminAccessTabExt on _AdminScreenState {
                       final av = a.value;
                       final bv = b.value;
                       if (av is Map && bv is Map) {
-                        final ao = av['order'] as int? ?? 999999;
-                        final bo = bv['order'] as int? ?? 999999;
+                        final ao = rtdbInt(av['order'], 999999);
+                        final bo = rtdbInt(bv['order'], 999999);
                         if (ao != bo) return ao.compareTo(bo);
                       }
                       final an = (av is Map) ? '${av['name']}' : '';
@@ -171,29 +170,29 @@ extension _AdminAccessTabExt on _AdminScreenState {
     try {
       final groupsSnapshot = await _groupsRef.get();
       final existingGroups = <String>{};
-      if (groupsSnapshot.value is Map) {
-        for (final val in (groupsSnapshot.value as Map).values) {
-          if (val is Map && val['name'] != null) {
-            existingGroups.add('${val['name']}'.toLowerCase());
-          }
+      for (final val in rtdbMap(groupsSnapshot.value).values) {
+        if (val is Map && val['name'] != null) {
+          existingGroups.add(rtdbString(val['name']).toLowerCase());
         }
       }
 
       final playlistSnapshot = await _playlistRef.get();
       int added = 0;
-      if (playlistSnapshot.value is Map) {
-        for (final val in (playlistSnapshot.value as Map).values) {
-          if (val is Map && val['group'] != null && val['group'].toString().trim().isNotEmpty) {
-            final groupName = val['group'].toString().trim();
-            if (!existingGroups.contains(groupName.toLowerCase())) {
-              final isMovie = val['isMovie'] == true || (val['url'] != null && val['url'].toString().contains(RegExp(r'\.(mp4|mkv|avi)$', caseSensitive: false)));
-              final type = isMovie ? 'movie' : 'live';
-              await _groupsRef.push().set({'name': groupName, 'type': type});
-              existingGroups.add(groupName.toLowerCase());
-              added++;
-            }
-          }
-        }
+      for (final val in rtdbMap(playlistSnapshot.value).values) {
+        if (val is! Map) continue;
+        final rawGroup = rtdbString(val['group']).trim();
+        if (rawGroup.isEmpty) continue;
+        if (existingGroups.contains(rawGroup.toLowerCase())) continue;
+
+        final isMovie = rtdbBool(val['isMovie']) ||
+            RegExp(r'\.(mp4|mkv|avi)$', caseSensitive: false)
+                .hasMatch(rtdbString(val['url']));
+        await _groupsRef.push().set({
+          'name': rawGroup,
+          'type': isMovie ? 'movie' : 'live',
+        });
+        existingGroups.add(rawGroup.toLowerCase());
+        added++;
       }
       _snack(added > 0 ? 'Synced $added missing groups' : 'All groups are already synced');
     } catch (e) {

@@ -39,6 +39,12 @@ object LocalCatalogue {
     @Volatile private var channelsCache: List<TvChannel>? = null
     @Volatile private var moviesCache: List<TvChannel>? = null
 
+    /** Admin-published rows from the Realtime Database; `null` = not read yet. */
+    @Volatile private var publishedCache: List<TvChannel>? = null
+
+    /** One HTTP client for the whole process — building it per call is costly. */
+    private val remote: RtdbRepository by lazy { RtdbRepository() }
+
     /** Live TV rows (dead rows with an empty URL are dropped). */
     suspend fun channels(context: Context): List<TvChannel> {
         channelsCache?.let { return it }
@@ -57,9 +63,34 @@ object LocalCatalogue {
         return list
     }
 
-    /** Live rows first, then movies — the shape DashboardScreen expects. */
+    /**
+     * Admin-published channels (`sync/global/managedPlaylist` in the Realtime
+     * Database), read once per process.
+     *
+     * The read is best effort: an offline start or a denied node yields an
+     * empty list and the bundled rows still paint the dashboard. The result is
+     * cached either way so the network is not hit again on every recomposition
+     * — call [invalidate] from a refresh path to pick up edits.
+     */
+    suspend fun published(): List<TvChannel> {
+        publishedCache?.let { return it }
+        val fetched = try {
+            remote.fetchPublishedChannels()
+        } catch (e: Exception) {
+            Log.d(TAG, "Published channels unavailable: ${e.message}")
+            emptyList()
+        }
+        publishedCache = fetched
+        return fetched
+    }
+
+    /**
+     * Published channels in front of the bundled rows — the same order the
+     * Flutter half of the app uses, so a channel the owner published appears
+     * first on the TV dashboard too.
+     */
     suspend fun all(context: Context): List<TvChannel> =
-        channels(context) + movies(context)
+        published() + channels(context) + movies(context)
 
     /**
      * Group list derived from the catalogue itself, ordered by entry count
@@ -74,6 +105,16 @@ object LocalCatalogue {
         return counts.entries
             .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
             .mapIndexed { index, e -> TvChannelGroup(key = e.key, name = e.key, order = index) }
+    }
+
+    /**
+     * Drops the in-memory caches (bundled rows and the published playlist) so
+     * the next call re-reads them. Used by the refresh paths.
+     */
+    fun invalidate() {
+        channelsCache = null
+        moviesCache = null
+        publishedCache = null
     }
 
     private fun load(context: Context, assetPath: String, isMovie: Boolean): List<TvChannel> {

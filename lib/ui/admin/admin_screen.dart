@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
-import '../../services/local_database.dart';
+import '../../services/rtdb.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -124,11 +124,11 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
 
   // Health checker state
 
-  DatabaseReference get _playlistRef => LocalDatabase.instance.ref(_playlistPath);
-  DatabaseReference get _groupsRef => LocalDatabase.instance.ref(_groupsPath);
-  DatabaseReference get _announcementRef => LocalDatabase.instance.ref(_announcementPath);
-  DatabaseReference get _notifBroadcastRef => LocalDatabase.instance.ref(_notifBroadcastPath);
-  DatabaseReference get _notifHistoryRef => LocalDatabase.instance.ref(_notifHistoryPath);
+  RtdbRef get _playlistRef => Rtdb.instance.ref(_playlistPath);
+  RtdbRef get _groupsRef => Rtdb.instance.ref(_groupsPath);
+  RtdbRef get _announcementRef => Rtdb.instance.ref(_announcementPath);
+  RtdbRef get _notifBroadcastRef => Rtdb.instance.ref(_notifBroadcastPath);
+  RtdbRef get _notifHistoryRef => Rtdb.instance.ref(_notifHistoryPath);
 
   @override
   void initState() {
@@ -517,8 +517,10 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
       final av = a.value;
       final bv = b.value;
       if (av is Map && bv is Map) {
-        final ao = av['order'] as int? ?? 999999;
-        final bo = bv['order'] as int? ?? 999999;
+        // `order` is typed by hand in the Firebase console and can come back
+        // as a string, so read it tolerantly instead of casting.
+        final ao = rtdbInt(av['order'], 999999);
+        final bo = rtdbInt(bv['order'], 999999);
         if (ao != bo) return ao.compareTo(bo);
       }
       final an = (av is Map) ? '${av['name']}' : '';
@@ -832,7 +834,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
 
   Widget _adminChannelListTile(MapEntry<dynamic, dynamic> entry, {int? position}) {
     final key = '${entry.key}';
-    final val = entry.value as Map;
+    final val = rtdbMap(entry.value);
     final logo = val['logo'] ?? val['icon_url'];
     final name = '${val['name'] ?? 'Untitled'}';
     final grp = '${val['group'] ?? val['category'] ?? 'General'}';
@@ -970,7 +972,7 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
     );
   }
 
-  DatabaseReference get _updateRef => LocalDatabase.instance.ref('sync/global/updateManager');
+  RtdbRef get _updateRef => Rtdb.instance.ref(Rtdb.updateManagerPath);
 
 }
 

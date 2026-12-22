@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 part of '../admin_screen.dart';
 
 extension _AdminAnnouncementTabExt on _AdminScreenState {
@@ -18,12 +17,13 @@ extension _AdminAnnouncementTabExt on _AdminScreenState {
             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 16),
-          StreamBuilder<DatabaseEvent>(
+          StreamBuilder<RtdbEvent>(
             stream: _announcementRef.onValue,
             builder: (context, snapshot) {
-              final data = snapshot.data?.snapshot.value as Map? ?? {};
-              final currentText = '${data['text'] ?? ''}';
-              final active = data['active'] == true;
+              final data = rtdbMap(snapshot.data?.snapshot.value);
+              final currentText = rtdbString(data['text']);
+              // `active` may have been typed by hand in the console ("true", 1).
+              final active = rtdbBool(data['active']);
 
               if (_announcementController.text != currentText && !_announcementController.selection.isValid) {
                 _announcementController.text = currentText;
@@ -146,27 +146,30 @@ extension _AdminAnnouncementTabExt on _AdminScreenState {
             style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 12),
-          StreamBuilder<DatabaseEvent>(
+          StreamBuilder<RtdbEvent>(
             stream: _notifHistoryRef.onValue,
             builder: (context, snapshot) {
-              final val = snapshot.data?.snapshot.value;
-              if (val == null || val is! Map) {
+              final val = rtdbMap(snapshot.data?.snapshot.value);
+              // Only real records are shown; a stray scalar in the history node
+              // must not take the whole list down.
+              final items = val.entries.where((e) => e.value is Map).toList()
+                ..sort((a, b) => rtdbString(rtdbMap(b.value)['timestamp'])
+                    .compareTo(rtdbString(rtdbMap(a.value)['timestamp'])));
+              if (items.isEmpty) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: Center(child: Opacity(opacity: 0.4, child: Text('No previous broadcasts'))),
                 );
               }
-              final items = val.entries.toList()
-                ..sort((a, b) => (b.value['timestamp'] ?? '').compareTo(a.value['timestamp'] ?? ''));
 
               return ListView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: items.length,
                 itemBuilder: (context, i) {
-                  final k = items[i].key;
-                  final v = items[i].value;
-                  final ts = DateTime.tryParse(v['timestamp'] ?? '')?.toLocal();
+                  final k = '${items[i].key}';
+                  final v = rtdbMap(items[i].value);
+                  final ts = DateTime.tryParse(rtdbString(v['timestamp']))?.toLocal();
                   final dateStr = ts != null ? '${ts.day}/${ts.month} ${ts.hour}:${ts.minute}' : '';
 
                   return Container(
@@ -178,22 +181,22 @@ extension _AdminAnnouncementTabExt on _AdminScreenState {
                     ),
                     child: Row(
                       children: [
-                        if (v['image'] != null)
+                        if (rtdbString(v['image']).isNotEmpty)
                           Container(
                             width: 36,
                             height: 36,
                             margin: const EdgeInsets.only(right: 12),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(8),
-                              image: DecorationImage(image: NetworkImage(v['image']), fit: BoxFit.cover),
+                              image: DecorationImage(image: NetworkImage(rtdbString(v['image'])), fit: BoxFit.cover),
                             ),
                           ),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(v['title'] ?? 'No Title', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                              Text(v['body'] ?? '', style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.6)), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(rtdbString(v['title'], 'No Title'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                              Text(rtdbString(v['body']), style: TextStyle(fontSize: 11, color: Colors.white.withValues(alpha: 0.6)), maxLines: 1, overflow: TextOverflow.ellipsis),
                               Text(dateStr, style: TextStyle(fontSize: 9, color: Colors.white.withValues(alpha: 0.3))),
                             ],
                           ),

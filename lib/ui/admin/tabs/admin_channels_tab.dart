@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 part of '../admin_screen.dart';
 
 extension _AdminChannelsTabExt on _AdminScreenState {
@@ -9,7 +8,7 @@ extension _AdminChannelsTabExt on _AdminScreenState {
           colors: [AppTheme.backgroundBlack, AppTheme.surfaceGray.withValues(alpha: 0.35)],
         ),
       ),
-      child: StreamBuilder<DatabaseEvent>(
+      child: StreamBuilder<RtdbEvent>(
         stream: _groupsRef.onValue,
         builder: (context, groupsSnapshot) {
           final groupsRaw = groupsSnapshot.data?.snapshot.value;
@@ -19,13 +18,13 @@ extension _AdminChannelsTabExt on _AdminScreenState {
               final val = entry.value;
               if (val is Map) {
                 final name = '${val['name'] ?? entry.key}';
-                final order = val['order'] as int? ?? 999999;
+                final order = rtdbInt(val['order'], 999999);
                 groupOrders[name.toLowerCase()] = order;
               }
             }
           }
 
-          return StreamBuilder<DatabaseEvent>(
+          return StreamBuilder<RtdbEvent>(
             stream: _playlistRef.onValue,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
@@ -412,8 +411,8 @@ extension _AdminChannelsTabExt on _AdminScreenState {
     final refererCtrl = TextEditingController(text: '${raw['referer'] ?? ''}');
     final drmSchemeCtrl = TextEditingController(text: '${raw['drmScheme'] ?? ''}');
     final drmLicenseCtrl = TextEditingController(text: '${raw['drmLicense'] ?? ''}');
-    String contentType = raw['type'] ?? 'live';
-    bool isFeatured = raw['featured'] == true;
+    String contentType = rtdbString(raw['type'], 'live');
+    bool isFeatured = rtdbBool(raw['featured']);
 
     showModalBottomSheet<void>(
       context: context,

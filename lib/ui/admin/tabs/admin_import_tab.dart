@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 part of '../admin_screen.dart';
 
 extension _AdminImportTabExt on _AdminScreenState {
@@ -424,20 +423,36 @@ extension _AdminImportTabExt on _AdminScreenState {
       _importStatus = 'Saving ${_importPreview!.length} channels...';
     });
     try {
-      final updates = <String, dynamic>{};
       final now = DateTime.now().millisecondsSinceEpoch;
-      for (final ch in _importPreview!) {
-        final id = _playlistRef.push().key;
-        updates[id] = {
-          'name': ch['name'] ?? 'Unknown',
-          'url': ch['url'] ?? '',
-          'group': ch['group'] ?? 'General',
-          'addedAt': now,
-          if (ch['logo'] != null) 'logo': ch['logo'],
-        };
+      // Writes are sent in batches: a single multi-path update with thousands of
+      // channels would be one huge frame, and a failure would lose the lot.
+      const batchSize = 200;
+      var saved = 0;
+      final preview = _importPreview!;
+
+      for (var start = 0; start < preview.length; start += batchSize) {
+        final end = (start + batchSize < preview.length) ? start + batchSize : preview.length;
+        final updates = <String, dynamic>{};
+        for (var i = start; i < end; i++) {
+          final ch = preview[i];
+          // `push()` generates a real time-ordered key from the database client.
+          final id = _playlistRef.push().key;
+          if (id == null) continue;
+          updates[id] = {
+            'name': ch['name'] ?? 'Unknown',
+            'url': ch['url'] ?? '',
+            'group': ch['group'] ?? 'General',
+            'addedAt': now,
+            if (ch['logo'] != null) 'logo': ch['logo'],
+          };
+        }
+        if (updates.isEmpty) continue;
+        await _playlistRef.update(updates);
+        saved += updates.length;
+        setAdminState(() => _importStatus = 'Saving $saved / ${preview.length} channels...');
       }
-      await _playlistRef.update(updates);
-      final count = _importPreview!.length;
+
+      final count = saved;
       setAdminState(() {
         _importPreview = null;
         _importBusy = false;

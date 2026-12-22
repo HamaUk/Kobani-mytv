@@ -11,10 +11,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:googleapis_auth/auth_io.dart' hide ResponseType;
 import 'package:firebase_core/firebase_core.dart';
 import '../firebase_options.dart';
-// Only FirebaseDatabase is needed from this package: it also exports its own
-// DatabaseReference/DatabaseEvent, which would clash with local_database.dart.
-import 'package:firebase_database/firebase_database.dart' show FirebaseDatabase;
-import 'local_database.dart';
+import 'rtdb.dart';
 import '../main.dart';
 import 'playlist_service.dart';
 import '../ui/player/player_screen.dart';
@@ -26,6 +23,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  await Rtdb.initialize();
   log("Handling a background message: ${message.messageId}");
   
   if (message.data['action'] == 'refresh') {
@@ -33,7 +31,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     // The `loginCodes` collection belonged to the removed access-code gate;
     // with no login there is nothing to refresh for it.
     if (collection != null && collection != 'loginCodes') {
-      LocalDatabase.instance.notify(collection);
+      await Rtdb.instance.refresh(collection);
     }
   }
 }
@@ -84,7 +82,7 @@ class NotificationService {
         final collection = message.data['collection'] as String?;
         // `loginCodes` is gone with the access-code gate — ignore it.
         if (collection != null && collection != 'loginCodes') {
-          LocalDatabase.instance.notify(collection);
+          Rtdb.instance.refresh(collection);
         }
       }
 
@@ -98,50 +96,36 @@ class NotificationService {
       }
     });
 
-    // Listen to Firebase RTDB for broadcasts from the Web Admin panel
-    // (The admin portal signs in locally, so there is no backend to authenticate against)
+    // Listen to the Realtime Database for broadcasts published from the admin
+    // panel. There used to be a second listener on the old SharedPreferences
+    // shim; both are the same node now, so one listener is enough.
     try {
-      FirebaseDatabase.instance.ref('sync/global/notifications/broadcast').onValue.listen((event) async {
-        final data = event.snapshot.value as Map?;
-        if (data != null && data['id'] != null) {
-          final id = data['id'].toString();
+      Rtdb.instance.ref(Rtdb.notifBroadcastPath).onValue.listen((event) async {
+        final data = rtdbMap(event.snapshot.value);
+        if (data['id'] != null) {
+          final id = rtdbString(data['id']);
           final prefs = await SharedPreferences.getInstance();
           final lastId = prefs.getString('last_broadcast_id');
           if (lastId != id) {
             await prefs.setString('last_broadcast_id', id);
-            final title = data['title']?.toString() ?? '';
-            final body = data['body']?.toString() ?? '';
-            final image = data['image']?.toString();
-            final target = data['target']?.toString();
+            final title = rtdbString(data['title']);
+            final body = rtdbString(data['body']);
+            final image = rtdbString(data['image']);
+            final target = rtdbString(data['target']);
             if (title.isNotEmpty) {
-               _showBroadcastNotification(title, body, image, payload: target);
+              await _showBroadcastNotification(
+                title,
+                body,
+                image.isEmpty ? null : image,
+                payload: target.isEmpty ? null : target,
+              );
             }
           }
         }
       });
-    } catch (e) { debugPrint('Caught error in notification_service.dart: $e'); }
-
-    // Listen to the local store for broadcasts pushed from the admin panel
-    try {
-      LocalDatabase.instance.ref('sync/global/notifications/broadcast').onValue.listen((event) async {
-        final data = event.snapshot.value as Map?;
-        if (data != null && data['id'] != null) {
-          final id = data['id'].toString();
-          final prefs = await SharedPreferences.getInstance();
-          final lastId = prefs.getString('last_broadcast_id');
-          if (lastId != id) {
-            await prefs.setString('last_broadcast_id', id);
-            final title = data['title']?.toString() ?? '';
-            final body = data['body']?.toString() ?? '';
-            final image = data['image']?.toString();
-            final target = data['target']?.toString();
-            if (title.isNotEmpty) {
-               _showBroadcastNotification(title, body, image, payload: target);
-            }
-          }
-        }
-      });
-    } catch (e) { debugPrint('Caught error in notification_service.dart: $e'); }
+    } catch (e) {
+      debugPrint('Caught error in notification_service.dart: $e');
+    }
   }
 
   /// Sends a push notification to all users via FCM HTTP v1 API

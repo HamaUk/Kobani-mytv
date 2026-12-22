@@ -158,7 +158,7 @@ extension _AdminAnalyticsTabExt on _AdminScreenState {
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: Text(ch['name'] as String, 
+                                  child: Text(rtdbString(ch['name'], 'Unknown channel'), 
                                     style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)
                                   ),
                                 ),

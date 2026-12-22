@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'local_database.dart';
+import 'rtdb.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -42,39 +42,44 @@ Future<String?> getHandledUpdateUrl() async {
 final updateManagerProvider = StreamProvider<AppUpdateData>((ref) {
   final controller = StreamController<AppUpdateData>();
 
-  final sub = LocalDatabase.instance
-      .ref('sync/global/updateManager')
+  const inactive = AppUpdateData(
+    apkUrl: '',
+    versionCode: 0,
+    versionName: '',
+    releaseNotes: '',
+    isActive: false,
+  );
+
+  final sub = Rtdb.instance
+      .ref(Rtdb.updateManagerPath)
       .onValue
       .listen((event) {
     final val = event.snapshot.value;
     debugPrint('[UpdateService] Raw stored value: $val');
     if (val is Map) {
-      // The local store returns the full record with its id.
-      // The fields 'isActive' and 'apkUrl' are stored at the top level.
-      final active = val['isActive'] == true;
-      final url = (val['apkUrl'] ?? '').toString().trim();
+      // The record's `isActive` and `apkUrl` live at the top level. Both are
+      // read tolerantly: the node may have been typed by hand in the Firebase
+      // console, where `true` can arrive as the string "true".
+      final active = rtdbBool(val['isActive']);
+      final url = rtdbString(val['apkUrl']).trim();
       debugPrint('[UpdateService] active=$active url=$url');
-      
+
       if (active && url.isNotEmpty) {
         controller.add(AppUpdateData(
           apkUrl: url,
-          versionCode: 999999,
-          versionName: "New Update",
-          releaseNotes: "A new update is available.",
+          versionCode: rtdbInt(val['versionCode'], 999999),
+          versionName: rtdbString(val['versionName'], 'New Update'),
+          releaseNotes: rtdbString(val['releaseNotes'], 'A new update is available.'),
           isActive: true,
         ));
         return;
       }
     }
-    
-    // Default inactive state
-    controller.add(const AppUpdateData(
-      apkUrl: '',
-      versionCode: 0,
-      versionName: '',
-      releaseNotes: '',
-      isActive: false,
-    ));
+
+    controller.add(inactive);
+  }, onError: (Object e) {
+    debugPrint('[UpdateService] RTDB stream error: $e');
+    if (!controller.isClosed) controller.add(inactive);
   });
 
   ref.onDispose(() {

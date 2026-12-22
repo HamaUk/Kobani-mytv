@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 part of '../admin_screen.dart';
 
 extension _AdminUpdateTabExt on _AdminScreenState {
@@ -45,15 +44,16 @@ extension _AdminUpdateTabExt on _AdminScreenState {
           ),
         ),
         const SizedBox(height: 24),
-        StreamBuilder(
+        StreamBuilder<RtdbEvent>(
           stream: _updateRef.onValue,
           builder: (context, snap) {
             final val = snap.data?.snapshot.value;
             if (val == null) return const Text('No active update.', style: TextStyle(color: Colors.white54));
-            final map = val as Map;
-            // The local store may hold a bool or a string — handle both
-            final isActive = map['isActive'] == true || map['isActive'] == 'true';
-            final url = (map['apkUrl'] ?? '').toString();
+            final map = rtdbMap(val);
+            // A hand-typed node can hold a bool, the string "true" or 1 —
+            // rtdbBool covers all three.
+            final isActive = rtdbBool(map['isActive']);
+            final url = rtdbString(map['apkUrl']).trim();
             if (!isActive || url.isEmpty) return const Text('No active update.', style: TextStyle(color: Colors.white54));
             
             return _card(

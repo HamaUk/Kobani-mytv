@@ -62,7 +62,7 @@ import androidx.tv.material3.*
 import coil.compose.AsyncImage
 import com.brusk.app.tv.data.AppPreferences
 import com.brusk.app.tv.data.LocalCatalogue
-import com.brusk.app.tv.data.PocketBaseRepository
+import com.brusk.app.tv.data.RtdbRepository
 import com.brusk.app.tv.data.SortManager
 import com.brusk.app.tv.data.TvChannel
 import com.brusk.app.tv.data.TvChannelGroup
@@ -167,7 +167,7 @@ fun PlayerScreen(
     val context = LocalContext.current
     // Only analytics still posts to the remote backend; the channel list itself
     // is read from the bundled catalogue below.
-    val repository = remember { PocketBaseRepository() }
+    val repository = remember { RtdbRepository() }
     val prefs = remember { AppPreferences(context) }
     var favoriteChannels by remember { mutableStateOf(prefs.favoriteChannels) }
     val appLanguage = prefs.appLanguage

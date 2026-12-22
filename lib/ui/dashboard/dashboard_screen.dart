@@ -27,7 +27,7 @@ import '../../providers/local_sort_provider.dart';
 import '../../providers/ui_settings_provider.dart';
 import '../../services/palette_service.dart';
 import '../../services/channel_classifier.dart';
-import '../../services/local_database.dart';
+import '../../services/rtdb.dart';
 import '../../services/playlist_service.dart';
 import '../../services/settings_service.dart';
 
@@ -3081,17 +3081,18 @@ class _GlobalAnnouncementTicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(appUiSettingsProvider).asData?.value ?? const AppSettingsData();
     final accent = AppTheme.accentColor(settings.gradientPreset);
-    return StreamBuilder<DatabaseEvent>(
-      stream: LocalDatabase.instance.ref('sync/global/announcement/globalannounce1').onValue,
+    return StreamBuilder<RtdbEvent>(
+      stream: Rtdb.instance.ref(Rtdb.announcementRecordPath).onValue,
       builder: (context, snapshot) {
         if (!snapshot.hasData || snapshot.data?.snapshot.value == null) {
           return const SizedBox.shrink();
         }
         
-        final data = snapshot.data!.snapshot.value as Map? ?? {};
-        final active = data['active'] == true;
+        final data = rtdbMap(snapshot.data?.snapshot.value);
+        // `active` can arrive as a bool, the string "true" or 1 from the console.
+        final active = rtdbBool(data['active']);
         // Replace newlines with a separator so all lines are shown horizontally
-        final rawText = '${data['text'] ?? ''}';
+        final rawText = rtdbString(data['text']);
         final text = rawText.replaceAll(RegExp(r'\n+'), '   •   ');
 
         if (!active || text.trim().isEmpty) return const SizedBox.shrink();

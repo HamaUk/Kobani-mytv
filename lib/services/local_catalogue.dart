@@ -1,10 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show gzip;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
-import 'local_database.dart';
+import 'rtdb.dart';
 import 'playlist_service.dart';
 
 /// ─────────────────────────────────────────────────────────────────────────────
@@ -32,7 +33,7 @@ const _kChannelsAsset = 'assets/catalogue/mytv_channels.dat';
 const _kMoviesAsset = 'assets/catalogue/mytv_movies.dat';
 
 /// Where the admin portal stores channels the owner publishes.
-const _kPublishedPath = 'sync/global/managedPlaylist';
+const _kPublishedPath = Rtdb.playlistPath;
 
 /// Decode the gzip bytes into a JSON list. Works on Android/iOS/desktop.
 List<dynamic> _decodeGzipJson(ByteData data) {
@@ -138,10 +139,8 @@ class LocalCatalogue {
   /// Both sets in one list — what the dashboard's single channel list wants.
   /// Live channels first so they keep the top of the grid.
   ///
-  /// Channels the owner published from the admin portal (stored in the local
-  /// store under `sync/global/managedPlaylist`) are merged in front of the
-  /// bundled rows. The admin panel already writes them; before this they were
-  /// saved but never shown, which is why a freshly added channel was invisible.
+  /// Channels the owner published from the admin portal (Realtime Database node
+  /// `sync/global/managedPlaylist`) are merged in front of the bundled rows.
   Future<List<Channel>> all() async {
     final live = await channels();
     final vod = await movies();
@@ -151,33 +150,62 @@ class LocalCatalogue {
 
   /// Admin-published channels, newest first.
   ///
-  /// Read on every [all] call so a channel added in the admin portal shows up
-  /// as soon as the dashboard invalidates `channelsProvider` — the catalogue
-  /// cache below only covers the bundled assets, which cannot change at
-  /// runtime.
+  /// The read is bounded: the bundled catalogue must always be able to paint,
+  /// even on a cold offline start where the Realtime Database has nothing
+  /// cached yet. Records are also pushed to [_publishedCache] whenever the node
+  /// changes, so the next [all] call is instant and a live edit from the admin
+  /// panel shows up on the next `channelsProvider` refresh without a network
+  /// round trip.
   Future<List<Channel>> _published() async {
+    _watchPublished();
     try {
-      final snap = await LocalDatabase.instance.ref(_kPublishedPath).get();
-      final raw = snap.value;
-      if (raw is! Map) return const [];
-
-      final out = <Channel>[];
-      for (final entry in raw.entries) {
-        if (entry.value is! Map) continue;
-        final map = Map<String, dynamic>.from(entry.value as Map);
-        final channel = Channel.fromMap(map);
-        if (channel.url.trim().isEmpty) continue;
-        // Records written before `addedAt` existed fall back to nothing, so a
-        // legacy row is never badged NEW just because it was migrated.
-        out.add(channel);
-      }
-
-      out.sort((a, b) => b.addedAt.compareTo(a.addedAt));
-      return out;
+      final snap = await Rtdb.instance.ref(_kPublishedPath).get().timeout(
+            const Duration(seconds: 5),
+            onTimeout: () => const RtdbSnapshot(null, null),
+          );
+      final parsed = _parsePublished(snap.value);
+      if (parsed.isNotEmpty || snap.exists) _publishedCache = parsed;
+      return _publishedCache;
     } catch (e) {
       debugPrint('LocalCatalogue: could not read published channels: $e');
-      return const [];
+      return _publishedCache;
     }
+  }
+
+  /// Last known published rows, kept so a failed or slow read still shows the
+  /// channels the owner already published.
+  List<Channel> _publishedCache = const [];
+
+  StreamSubscription<RtdbEvent>? _publishedSub;
+
+  /// Subscribes once to the published-playlist node; the Realtime Database
+  /// keeps this node synced on disk, so the cache is warm before the next read.
+  void _watchPublished() {
+    if (_publishedSub != null) return;
+    try {
+      _publishedSub = Rtdb.instance.ref(_kPublishedPath).onValue.listen((event) {
+        _publishedCache = _parsePublished(event.snapshot.value);
+      });
+    } catch (e) {
+      debugPrint('LocalCatalogue: could not watch published channels: $e');
+    }
+  }
+
+  static List<Channel> _parsePublished(dynamic raw) {
+    if (raw is! Map) return const [];
+
+    final out = <Channel>[];
+    for (final value in raw.values) {
+      if (value is! Map) continue;
+      final channel = Channel.fromMap(rtdbMap(value));
+      if (channel.url.trim().isEmpty) continue;
+      // Records written before `addedAt` existed fall back to nothing, so a
+      // legacy row is never badged NEW just because it was migrated.
+      out.add(channel);
+    }
+
+    out.sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    return out;
   }
 
   /// Drop the in-memory cache (used by the refresh paths).

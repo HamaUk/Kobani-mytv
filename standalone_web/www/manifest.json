@@ -1,6 +1,6 @@
 {
-  "name": "Optic TV - Premium IPTV",
-  "short_name": "Optic TV",
+  "name": "BRUSK 4K - Premium IPTV",
+  "short_name": "BRUSK 4K",
   "description": "Premium IPTV Streaming Platform with advanced player",
   "start_url": "/index.html",
   "display": "standalone",

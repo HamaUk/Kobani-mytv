@@ -1,22 +1,22 @@
 {
   "project_info": {
-    "project_number": "334889987012",
-    "firebase_url": "https://kobani-4k-default-rtdb.europe-west1.firebasedatabase.app",
-    "project_id": "kobani-4k",
-    "storage_bucket": "kobani-4k.firebasestorage.app"
+    "project_number": "941697134889",
+    "firebase_url": "https://brusk-2a7de-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "brusk-2a7de",
+    "storage_bucket": "brusk-2a7de.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:334889987012:android:f871422427a53315975291",
+        "mobilesdk_app_id": "1:941697134889:android:53d6d68f8ae2c765518738",
         "android_client_info": {
-          "package_name": "com.kobani4k.app"
+          "package_name": "com.brusk.app"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyBSRBHeKh_7KQ4TfbQ2uBv29xx9i04Tp5U"
+          "current_key": "AIzaSyB8fjXT08Skr_cW_XUGsQFHkchsYcio-Ss"
         }
       ],
       "services": {

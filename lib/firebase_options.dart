@@ -48,21 +48,23 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyBSRBHeKh_7KQ4TfbQ2uBv29xx9i04Tp5U',
-    appId: '1:334889987012:android:f871422427a53315975291',
-    messagingSenderId: '334889987012',
-    projectId: 'kobani-4k',
-    storageBucket: 'kobani-4k.firebasestorage.app',
-    databaseURL: 'https://kobani-4k-default-rtdb.europe-west1.firebasedatabase.app',
+    apiKey: 'AIzaSyB8fjXT08Skr_cW_XUGsQFHkchsYcio-Ss',
+    appId: '1:941697134889:android:53d6d68f8ae2c765518738',
+    messagingSenderId: '941697134889',
+    projectId: 'brusk-2a7de',
+    storageBucket: 'brusk-2a7de.firebasestorage.app',
+    databaseURL:
+        'https://brusk-2a7de-default-rtdb.asia-southeast1.firebasedatabase.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyBSRBHeKh_7KQ4TfbQ2uBv29xx9i04Tp5U',
-    appId: '1:334889987012:ios:placeholder',
-    messagingSenderId: '334889987012',
-    projectId: 'kobani-4k',
-    storageBucket: 'kobani-4k.firebasestorage.app',
-    iosBundleId: 'com.kobani4k.app',
-    databaseURL: 'https://kobani-4k-default-rtdb.europe-west1.firebasedatabase.app',
+    apiKey: 'AIzaSyB8fjXT08Skr_cW_XUGsQFHkchsYcio-Ss',
+    appId: '1:941697134889:ios:placeholder',
+    messagingSenderId: '941697134889',
+    projectId: 'brusk-2a7de',
+    storageBucket: 'brusk-2a7de.firebasestorage.app',
+    iosBundleId: 'com.brusk.app',
+    databaseURL:
+        'https://brusk-2a7de-default-rtdb.asia-southeast1.firebasedatabase.app',
   );
 }

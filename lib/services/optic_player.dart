@@ -16,7 +16,7 @@ import 'stream_resolver.dart';
 /// - HLS + RTSP + RTMP → all IPTV protocols natively supported
 /// - SeekParameters tuned for live TV fast seeking
 class OpticPlayer with WidgetsBindingObserver {
-  static const _channel = MethodChannel('com.kobani4k/native_player');
+  static const _channel = MethodChannel('com.brusk/native_player');
 
   // ─── Texture ID for rendering ─────────────────────────────────────────
   /// The Flutter texture ID. Use `Texture(textureId: player.textureId)` to display.

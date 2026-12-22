@@ -81,4 +81,4 @@
 -keep class javax.crypto.spec.** { *; }
 
 # ─── App-specific classes ───
--keep class com.kobani4k.** { *; }
+-keep class com.brusk.** { *; }

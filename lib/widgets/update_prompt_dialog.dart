@@ -41,7 +41,7 @@ class _UpdatePromptDialogState extends State<UpdatePromptDialog> {
           .execute(
             widget.updateData.apkUrl,
             destinationFilename: 'optic_tv_update.apk',
-            androidProviderAuthority: 'com.kobani4k.app.fileprovider',
+            androidProviderAuthority: 'com.brusk.app.fileprovider',
           )
           .listen((OtaEvent event) {
         if (!mounted) return;

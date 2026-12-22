@@ -51,7 +51,7 @@ node_modules/
 build/
 android/build/
 *.hprof
-assets/json/kobani-4k-service-account.json
+assets/json/brusk-service-account.json
 
 standalone_web/node_modules/
 scratch/

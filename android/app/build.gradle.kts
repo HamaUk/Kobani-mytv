@@ -18,7 +18,7 @@ if (keystorePropertiesFile.exists()) {
 }
 
 android {
-    namespace = "com.kobani4k.app"
+    namespace = "com.brusk.app"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "28.2.13676358"
 
@@ -33,7 +33,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.kobani4k.app"
+        applicationId = "com.brusk.app"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion // Fixed reference
         versionCode = flutter.versionCode

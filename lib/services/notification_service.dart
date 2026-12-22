@@ -152,7 +152,7 @@ class NotificationService {
     String? targetUrl,
   }) async {
     try {
-      final serviceAccountJson = await rootBundle.loadString('assets/json/kobani-4k-service-account.json');
+      final serviceAccountJson = await rootBundle.loadString('assets/json/brusk-service-account.json');
       final serviceAccountMap = jsonDecode(serviceAccountJson) as Map<String, dynamic>;
       final accountCredentials = ServiceAccountCredentials.fromJson(serviceAccountJson);
       final scopes = ['https://www.googleapis.com/auth/firebase.messaging'];
@@ -212,7 +212,7 @@ class NotificationService {
   /// Sends a silent FCM data message to trigger a refresh for all clients
   Future<void> sendSilentRefreshPulse(String collection) async {
     try {
-      final serviceAccountJson = await rootBundle.loadString('assets/json/kobani-4k-service-account.json');
+      final serviceAccountJson = await rootBundle.loadString('assets/json/brusk-service-account.json');
       final serviceAccountMap = jsonDecode(serviceAccountJson) as Map<String, dynamic>;
       final accountCredentials = ServiceAccountCredentials.fromJson(serviceAccountJson);
       final scopes = ['https://www.googleapis.com/auth/firebase.messaging'];

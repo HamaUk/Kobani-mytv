@@ -138,7 +138,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
 
   String _tr(String key) => _translations[_language][key]!;
 
-  bool get _isRtl => _language == 0 || _language == 2;
+  /// Whether the selected language is written in Arabic script (Sorani, Arabic).
+  ///
+  /// This only drives the typeface choice below — it deliberately no longer
+  /// affects layout direction: onboarding is LTR for every language, matching
+  /// the rest of the app (`appTextDirection` in `main.dart`). The RTL glyph
+  /// shaping of the individual Arabic-script labels stays per-text.
+  bool get _isArabicScript => _language == 0 || _language == 2;
 
   Duration _duration(int milliseconds) =>
       Duration(milliseconds: _reducedMotion ? 0 : milliseconds);
@@ -206,7 +212,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       height: height,
     );
 
-    return (arabic ?? _isRtl)
+    return (arabic ?? _isArabicScript)
         ? GoogleFonts.notoKufiArabic(textStyle: style)
         : GoogleFonts.plusJakartaSans(textStyle: style);
   }
@@ -307,7 +313,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
         systemNavigationBarColor: background,
       ),
       child: Directionality(
-        textDirection: _isRtl ? TextDirection.rtl : TextDirection.ltr,
+        // LTR for every language, exactly like the rest of the app.
+        textDirection: TextDirection.ltr,
         child: PopScope(
           canPop: _page == 0 && !_saving,
           onPopInvokedWithResult: (didPop, result) {

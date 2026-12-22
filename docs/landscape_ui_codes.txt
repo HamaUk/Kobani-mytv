@@ -1,0 +1,758 @@
+================================================================================
+ KOBANI 4K — LANDSCAPE MODE UI / STYLE CODES (MAIN PAGE / DASHBOARD)
+ File: lib/ui/dashboard/dashboard_screen.dart
+ Every code block below is copied VERBATIM from the project source.
+================================================================================
+
+
+--------------------------------------------------------------------------------
+ 1. WHERE LANDSCAPE IS DECIDED
+--------------------------------------------------------------------------------
+One orientation check drives almost everything:
+
+        final portrait = MediaQuery.orientationOf(context) == Orientation.portrait;
+        final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+        final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+
+Sites (inside _DashboardScreenState):
+
+   ~673   portrait      -> whether the BOTTOM NAV is shown
+   ~787   landscape     -> portrait column vs landscape row + side rail
+  ~1010   landscape     -> top bar padding + logo pill swapped for a Spacer
+  ~1188   isLandscape   -> grid columns per row (5 landscape / 3 portrait)
+  ~1252   !isLandscape  -> featured carousel only in portrait
+  ~1293   isLandscape   -> bottom scroll padding
+
+--------------------------------------------------------------------------------
+ 2. THE SHELL — PORTRAIT vs LANDSCAPE
+--------------------------------------------------------------------------------
+Portrait  = top bar + content column.
+Landscape = SIDE RAIL (left) + content column (right), forced LTR, right side
+            padded by insets.right so the notch never covers content.
+
+  /// Combined column/shell.
+  Widget _buildDashboardShell(
+    BuildContext context,
+    AppStrings s,
+    double pad,
+    bool tv,
+    Widget expandedChild,
+    AppSettingsData settings,
+  ) {
+    final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+    if (!landscape) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildTopBar(context, s, pad, tv),
+          const _GlobalAnnouncementTicker(),
+          if (_searchOpen) _buildSearchField(s, pad),
+          Expanded(child: expandedChild),
+        ],
+      );
+    }
+
+    // Landscape: side rail + content column.
+    // Wrap content in SafeArea to guard against right-side notch/camera.
+    final isTv = ref.watch(deviceTypeProvider).asData?.value == DeviceType.tv;
+    final contentDir = TextDirection.ltr;
+    final insets = MediaQuery.paddingOf(context);
+    final bodyColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!isTv) _buildTopBar(context, s, pad, tv),
+        const _GlobalAnnouncementTicker(),
+        if (_searchOpen) _buildSearchField(s, pad),
+        Expanded(child: expandedChild),
+      ],
+    );
+
+    return Row(
+      textDirection: TextDirection.ltr,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSideRail(s, false, settings),
+        Expanded(
+          // Pad right side for potential notch/cutout in landscape
+          child: Padding(
+            padding: EdgeInsets.only(right: insets.right),
+            child: Directionality(
+              textDirection: contentDir,
+              child: bodyColumn,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+Key landscape facts:
+  · The side rail replaces the bottom navigation bar entirely.
+  · The content column is forced LTR even in Arabic/Kurdish, so the rail always
+    stays on the left and the notch is always on the right.
+  · On TV the top bar is skipped in landscape (the rail carries its own wordmark).
+
+--------------------------------------------------------------------------------
+ 3. SIDE RAIL — THE MAIN LANDSCAPE ELEMENT
+--------------------------------------------------------------------------------
+  rail width   100.0
+  margin       12, 12, 0, 12
+  radius       28   (ClipRRect + Container + shimmer gradient)
+  blur         sigmaX 22, sigmaY 22
+  base colour  Colors.black.withOpacity(0.30)
+  border       Colors.white.withOpacity(0.09) width 1
+  left glow    accent, 60px wide, left:-20, opacity 0.12 -> 0.20
+  shimmer      white sweep, opacity 0.04 -> 0.08
+
+  Widget _buildSideRail(AppStrings s, bool isTv, AppSettingsData settings) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    const railWidth = 100.0;
+    final accent = _accent;
+
+    return AnimatedBuilder(
+      animation: _sidebarShimmerAnim,
+      builder: (context, child) {
+        return Container(
+          width: railWidth,
+          margin: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+              child: Stack(
+                children: [
+                  // ── Frosty base container ─────────────────────────────────
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      color: Colors.black.withOpacity(0.30),
+                      border: Border.all(
+                        color: Colors.white.withOpacity(0.09),
+                        width: 1,
+                      ),
+                    ),
+                  ),
+                  // ── Palette ambient glow on left edge ─────────────────────
+                  Positioned(
+                    left: -20,
+                    top: 0,
+                    bottom: 0,
+                    child: Opacity(
+                      opacity: 0.12 + (_sidebarShimmerAnim.value * 0.08),
+                      child: Container(
+                        width: 60,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [
+                              accent.withOpacity(0.8),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // ── Shimmer sweep ─────────────────────────────────────────
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: 0.04 + (_sidebarShimmerAnim.value * 0.04),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(28),
+                          gradient: LinearGradient(
+                            begin: Alignment(
+                              -1.2 + (_sidebarShimmerAnim.value * 2.4),
+                              -1.2,
+                            ),
+                            end: Alignment(
+                              -1.2 + (_sidebarShimmerAnim.value * 2.4) + 0.6,
+                              1.2,
+                            ),
+                            colors: [
+                              Colors.white.withOpacity(0),
+                              Colors.white.withOpacity(0.8),
+                              Colors.white.withOpacity(0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // ── Rail items ────────────────────────────────────────────
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final bool isCompact = constraints.maxHeight < 600;
+                      return SingleChildScrollView(
+                        padding: EdgeInsets.fromLTRB(6, isCompact ? 12 : 30, 6, math.max(bottom, 20)),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: constraints.maxHeight - math.max(bottom, 20) - (isCompact ? 12 : 30)),
+                          child: IntrinsicHeight(
+                            child: Column(
+                              children: [
+                                GestureDetector(
+                                  onTap: _onLogoTapForAdminPortal,
+                                  child: KobaniWordmark(height: isCompact ? 18 : 24),
+                                ),
+                                SizedBox(height: isCompact ? 20 : 60),
+                                _railItem(s, 0, Icons.live_tv_rounded, s.navLiveTv, _navIndex == 0, isCompact: isCompact),
+                                SizedBox(height: isCompact ? 8 : 16),
+                                _railItem(s, 1, Icons.movie_creation_rounded, s.navMovies, _navIndex == 1, isCompact: isCompact),
+                                SizedBox(height: isCompact ? 8 : 16),
+                                _railItem(s, 2, Icons.sports_basketball_rounded, s.navSport, _navIndex == 2, isCompact: isCompact),
+                                const Spacer(),
+                                SizedBox(height: isCompact ? 8 : 16),
+                                _railItem(s, -1, Icons.settings_suggest_rounded, s.settingsTooltip, false, onTap: _openSettings, isCompact: isCompact),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+--------------------------------------------------------------------------------
+ 4. RAIL ITEM — ICON + LABEL BUTTON
+--------------------------------------------------------------------------------
+Item index convention:
+   0  Live TV       _navIndex == 0 (default)
+   1  Movies        _navIndex == 1
+   2  Sport         _navIndex == 2
+  -1  Settings      does not change _navIndex, calls _openSettings
+
+Sizes:        compact | normal
+  width           60   |   70
+  padding v        8   |   12
+  radius          14   |   18
+  icon            24   |   34
+  text             8   |    9
+  gap              4   |    6
+
+  Widget _railItem(AppStrings s, int index, IconData icon, String label, bool selected, {VoidCallback? onTap, bool isCompact = false}) {
+    final accent = _accent;
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        if (onTap != null) {
+          onTap();
+        } else {
+          setState(() => _navIndex = index);
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutBack,
+        width: isCompact ? 60 : 70,
+        padding: EdgeInsets.symmetric(vertical: isCompact ? 8 : 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(isCompact ? 14 : 18),
+          color: selected ? accent.withOpacity(0.15) : Colors.transparent,
+          border: Border.all(
+            color: selected ? accent : Colors.transparent,
+            width: 1.5,
+          ),
+          boxShadow: selected ? [
+            BoxShadow(color: accent.withOpacity(0.45), blurRadius: 22, spreadRadius: -2),
+          ] : [],
+        ),
+        child: Column(
+          children: [
+            Icon(
+              icon,
+              color: selected ? accent : Colors.white.withOpacity(0.4),
+              size: isCompact ? 24 : 34,
+              shadows: selected ? [
+                Shadow(color: accent.withOpacity(0.6), blurRadius: 12),
+              ] : [],
+            ),
+            SizedBox(height: isCompact ? 4 : 6),
+            Text(
+              label.toUpperCase(),
+              style: TextStyle(
+                color: selected ? Colors.white : Colors.white.withOpacity(0.3),
+                fontSize: isCompact ? 8 : 9,
+                fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                letterSpacing: 0.8,
+              ),
+              maxLines: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+--------------------------------------------------------------------------------
+ 5. TOP BAR — LANDSCAPE DIFFERENCES
+--------------------------------------------------------------------------------
+Tighter vertical padding, and the logo pill is replaced by a Spacer because the
+rail already shows the wordmark.
+
+pad = 16.0  =>  landscape top = pad*0.25 = 4, bottom = 4
+               portrait  top = pad*0.75 = 12, bottom = 8
+
+  Widget _buildTopBar(
+    BuildContext context,
+    AppStrings s,
+    double pad,
+    bool tv,
+  ) {
+    final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(pad * 0.5, landscape ? pad * 0.25 : pad * 0.75, pad * 0.5, landscape ? 4 : 8),
+      child: Row(
+        children: [
+          // Glass Menu Button
+          _glassContainer(
+            borderRadius: BorderRadius.circular(14),
+            child: IconButton(
+              tooltip: s.settingsTooltip,
+              icon: const Icon(Icons.settings_suggest_rounded, color: Colors.white, size: 22),
+              onPressed: _openSettings,
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Glass Logo Container
+          if (!landscape)
+            Expanded(
+              child: _glassContainer(
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  onTap: _onLogoTapForAdminPortal,
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: tv ? 48 : 44,
+                    child: Center(
+                      child: KobaniWordmark(height: tv ? 30 : 26),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          else
+            const Spacer(),
+          const SizedBox(width: 8),
+          // Glass Search Toggle
+          _glassContainer(
+            borderRadius: BorderRadius.circular(14),
+            child: IconButton(
+              icon: Icon(
+                _searchOpen ? Icons.close_rounded : Icons.search_rounded,
+                color: _searchOpen ? _accent : Colors.white,
+              ),
+              onPressed: () {
+                setState(() {
+                  _searchOpen = !_searchOpen;
+                  if (!_searchOpen) _searchController.clear();
+                });
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+--------------------------------------------------------------------------------
+ 6. GLASSMORPHISM HELPER (shared by top bar + search field)
+--------------------------------------------------------------------------------
+
+  /// Utility for consistent glassmorphism
+  Widget _glassContainer({required Widget child, required BorderRadius borderRadius, double blur = 12}) {
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.black.withOpacity(0.25),
+            borderRadius: borderRadius,
+            border: Border.all(color: Colors.white.withOpacity(0.08), width: 1),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+--------------------------------------------------------------------------------
+ 7. CONTENT AREA — WHAT CHANGES IN LANDSCAPE
+--------------------------------------------------------------------------------
+7a. GRID COLUMNS PER ROW — this single line is the whole responsive grid:
+
+            final isLandscape = MediaQuery.orientationOf(context) == Orientation.landscape;
+
+    portrait phone  = 3 columns
+    landscape phone = 5 columns
+    TV              = 6 columns
+
+It is passed into _buildGroupSection(..., crossCount, ...) and lands here:
+
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: isMovie ? 3 : crossCount,
+              crossAxisSpacing: isMovie ? 14 : 12,
+              mainAxisSpacing: isMovie ? 16 : 16,
+              childAspectRatio: isMovie ? 0.62 : 0.85,
+            ),
+            itemCount: sectionChannels.length,
+            itemBuilder: (context, index) => isMovie
+                ? _buildMovieTile(context, s, allChannels, sectionChannels[index], animMs)
+                : _buildGridChannelTile(context, s, allChannels, sectionChannels[index], animMs),
+          ),
+
+Movies tab ignores crossCount: always 3 wide with a 0.62 poster ratio.
+
+7b. FEATURED CAROUSEL IS HIDDEN IN LANDSCAPE
+    The hero carousel eats too much height on a short landscape screen, so it is
+    skipped and the categories start right away.
+
+        if (_navIndex == 0 &&
+            !isLandscape &&
+            _searchController.text.trim().isEmpty &&
+            slideChannels.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(pad, 8, pad, 16),
+              child: _FeaturedCarousel(
+                slides: slideChannels,
+                s: s,
+                animMs: animMs,
+                gradientPreset: settings.gradientPreset,
+                reduceMotion: settings.reduceMotion,
+                onWatch: (c) => _openPlayer(fullChannels, c),
+              ),
+            ),
+          ),
+
+7c. BOTTOM NAVIGATION BAR ONLY EXISTS IN PORTRAIT
+
+            bottomNavigationBar: portrait
+                ? _buildBottomNav(s, MediaQuery.paddingOf(context).bottom, settings)
+                : null,
+
+7d. BOTTOM SCROLL PADDING — portrait reserves 120 for the nav bar,
+    landscape only needs the safe-area inset + 20, minimum 40.
+
+        // Extra bottom padding: portrait = behind bottom nav, landscape = safe area bottom inset
+        SliverToBoxAdapter(
+          child: Builder(builder: (ctx) {
+            final isLandscape = MediaQuery.orientationOf(ctx) == Orientation.landscape;
+            final insets = MediaQuery.paddingOf(ctx);
+            return SizedBox(height: isLandscape ? math.max(insets.bottom + 20, 40) : 120);
+          }),
+        ),
+
+7e. SAFEAREA AT THE ROOT — bottom never added (rail/nav handles it),
+    left+right always on to respect the landscape notch.
+
+              child: SafeArea(
+                // In landscape, respect left/right notch insets.
+                // In portrait, don't add bottom since the nav bar handles it.
+                bottom: false,
+                left: portrait ? true : true,
+                right: portrait ? true : true,
+                child: _buildDashboardShell(
+                  context,
+                  s,
+                  16.0,
+                  false,
+                  expandedChild,   // the tab's content
+                  settings,
+                ),
+              ),
+
+--------------------------------------------------------------------------------
+ 8. CHANNEL TILE USED IN THE LANDSCAPE GRID
+--------------------------------------------------------------------------------
+Rounded glass card, radius 24, 12 inner padding, logo centred, name below,
+HD/FHD/4K badge top-right.
+
+  Widget _buildGridChannelTile(
+    BuildContext context,
+    AppStrings s,
+    List<Channel> allChannels,
+    Channel channel,
+    int animMs,
+  ) {
+    const kTileRadius = 24.0;
+    final isTv = ref.watch(deviceTypeProvider).asData?.value == DeviceType.tv;
+    final focused = isTv && (_focusedChannel == channel);
+    // Resolution badge — see AppSettingsData.showResolutionBadge.
+    final showBadge = ref.watch(appUiSettingsProvider).asData?.value.showResolutionBadge ?? true;
+    final badgeLabel = showBadge ? StreamQualityBadge.label(channel) : null;
+
+    return RepaintBoundary(
+      child: GestureDetector(
+        onTap: () => _openPlayer(allChannels, channel),
+        onLongPress: () {
+          final favs = ref.read(favoritesProvider.notifier);
+          final isFav = favs.isFavorite(channel);
+          favs.toggle(channel);
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(isFav ? '${channel.name} removed from favorites' : '${channel.name} saved to favorites'),
+            duration: const Duration(seconds: 2),
+          ));
+        },
+      child: Focus(
+        onFocusChange: (f) {
+           if (f && mounted) {
+             setState(() => _focusedChannel = channel);
+             _extractPalette(channel.logo);
+           }
+        },
+        child: Column(
+          children: [
+            Expanded(
+              child: AnimatedContainer(
+                duration: Duration(milliseconds: animMs),
+                curve: Curves.easeOutCubic,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(kTileRadius),
+                  color: const Color(0xFF141A22).withOpacity(0.8),
+                  border: Border.all(
+                    color: focused ? _accent.withOpacity(0.8) : Colors.white.withOpacity(0.05),
+                    width: focused ? 2.5 : 1.0,
+                  ),
+                  boxShadow: focused ? [
+                    BoxShadow(
+                      color: _accent.withOpacity(0.4),
+                      blurRadius: 20,
+                      spreadRadius: 1,
+                    ),
+                  ] : [],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(kTileRadius),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: ChannelLogoImage(
+                          logo: channel.logo,
+                          channelName: channel.name,
+                          width: double.infinity,
+                          height: double.infinity,
+                          fit: BoxFit.contain,
+                          fallback: Icon(Icons.tv_rounded, color: Colors.white24, size: isTv ? 40 : 28),
+                        ),
+                      ),
+                      if (focused)
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Colors.white.withOpacity(0.1),
+                                  Colors.transparent,
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (badgeLabel != null)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.6),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: _accent.withOpacity(0.6), width: 1),
+                            ),
+                            child: Text(
+                              badgeLabel!,
+                              style: TextStyle(
+                                color: _accent,
+                                fontSize: isTv ? 11 : 9,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              channel.name,
+              style: AppTheme.withRabarIfKurdish(
+                s.locale,
+                TextStyle(
+                  fontSize: isTv ? 14 : 12, 
+                  color: focused ? Colors.white : Colors.white70, 
+                  fontWeight: focused ? FontWeight.w900 : FontWeight.w600,
+                  letterSpacing: focused ? 0.5 : 0,
+                ),
+              ),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    ));
+  }
+
+--------------------------------------------------------------------------------
+ 9. SIDE RAIL SHIMMER ANIMATION
+--------------------------------------------------------------------------------
+2000 ms, ping-pong (reverse: true). Drives three things in the rail:
+the left glow opacity (0.12..0.20), the sweep opacity (0.04..0.08) and the
+sweep's x position.
+Declarations:
+
+  // Sidebar shimmer animation
+  late AnimationController _sidebarShimmerCtrl;
+  late Animation<double> _sidebarShimmerAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _sidebarShimmerCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    )..repeat(reverse: true);
+    _sidebarShimmerAnim = CurvedAnimation(
+      parent: _sidebarShimmerCtrl,
+      curve: Curves.easeInOut,
+    );
+    ...
+  }
+
+--------------------------------------------------------------------------------
+ 10. GROUP SECTION ENTRANCE ANIMATION
+--------------------------------------------------------------------------------
+Each category fades + slides up, staggered by index (landscape and portrait):
+
+        ...orderedGroupEntries.asMap().entries.map((groupEntry) {
+          final i = groupEntry.key;
+          final entry = groupEntry.value;
+          return SliverToBoxAdapter(
+            child: _StaggeredEntrance(
+              index: i,
+              reduceMotion: settings.reduceMotion,
+              child: _buildGroupSection(
+                context,
+                s,
+                allChannels,
+                entry.key,
+                entry.value,
+                crossCount,
+                animMs,
+                pad,
+                isTv,
+                settings,
+              ),
+            ),
+          );
+        }),
+
+class _StaggeredEntrance extends StatelessWidget {
+  final Widget child;
+  final int index;
+  final bool reduceMotion;
+
+  const _StaggeredEntrance({
+    required this.child,
+    required this.index,
+    this.reduceMotion = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (reduceMotion) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: Duration(milliseconds: 600 + (index * 50).clamp(0, 400)),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(0, 20 * (1.0 - value)),
+            child: child,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+--------------------------------------------------------------------------------
+ 11. ACCENT COLOUR (rail glow, selected item, search icon, badges)
+--------------------------------------------------------------------------------
+
+  Color get _accent {
+    final settings = ref.watch(appUiSettingsProvider).asData?.value ?? const AppSettingsData();
+    final staticAccent = AppTheme.accentColor(settings.gradientPreset);
+    return Color.lerp(staticAccent, _dynamicPalette.accent, 0.45) ?? staticAccent;
+  }
+
+45/55 blend between the chosen gradient preset and the palette extracted from
+the focused channel's logo.
+
+--------------------------------------------------------------------------------
+ 12. QUICK REFERENCE — LANDSCAPE vs PORTRAIT
+--------------------------------------------------------------------------------
+  Element                Portrait                Landscape
+  ---------------------  ----------------------  ------------------------------
+  Navigation             bottom nav bar          left side rail (100 px)
+  bottomNavigationBar    yes                     null
+  Top bar                yes                     yes (skipped on TV)
+  Logo in top bar        glass pill + wordmark   Spacer (rail has wordmark)
+  Top bar v-padding      12 / 8                  4 / 4
+  Grid columns           3                       5   (TV 6, Movies 3)
+  Featured carousel      shown (Live tab)        hidden
+  Right notch padding    SafeArea                SafeArea + insets.right
+  Bottom scroll padding  120                     max(insets.bottom + 20, 40)
+  Rail items             -                       wordmark, Live, Movies,
+                                                 Sport, Spacer, Settings
+
+
+--------------------------------------------------------------------------------
+ 13. FILE MAP  (lib/ui/dashboard/dashboard_screen.dart)
+--------------------------------------------------------------------------------
+     ~90   Color get _accent
+     ~96   initState — shimmer controller
+    ~778   _buildDashboardShell      portrait column / landscape row
+    ~834   _buildSideRail            the landscape rail
+    ~950   _railItem                 rail button
+   ~1004   _buildTopBar              landscape padding + logo swap
+   ~1068   _glassContainer           shared glass helper
+   ~1094   _buildSearchField
+   ~1176   _buildScrollableContent   crossCount, carousel condition, padding
+   ~1626   _buildGroupSection        grid delegate
+   ~1981   _buildGridChannelTile     channel card
+   ~3437   _StaggeredEntrance        entrance animation
+
+  lib/widgets/kobani_wordmark.dart       KobaniWordmark(height:)
+  lib/core/time_and_quality.dart         StreamQualityBadge.label()
+  lib/services/settings_service.dart     AppSettingsData.showResolutionBadge,
+                                         reduceMotion, gradientPreset
+
+================================================================================
+ End of landscape UI code extract.
+================================================================================

@@ -183,233 +183,221 @@ class _ManualSortSettingsPageState extends ConsumerState<ManualSortSettingsPage>
         decoration: BoxDecoration(
           gradient: AppTheme.settingsBackdropGradient(uiSettings.gradientPreset),
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              top: -110,
-              right: -90,
-              child: SettingsGlow(color: accent, size: 320, strength: 0.13),
-            ),
-            SafeArea(
-              bottom: false,
-              child: TabBarView(
-                controller: _tabController,
-                children: [
-                  // GROUPS TAB
-                  groupsAsync.when(
-                    data: (groups) {
-                      if (groups.isEmpty) {
-                        return Center(
-                          child: Text(
-                            s.manualSortNoGroups,
-                            style: AppTheme.withRabarIfKurdish(
-                              uiLocale,
-                              const TextStyle(color: SettingsStyle.subtitle),
-                            ),
-                          ),
-                        );
-                      }
-                      // Use a local copy to allow immediate drag-drop visual update before provider rebuilds
-                      final localGroups = List<ChannelGroup>.from(groups);
-                      return ReorderableListView.builder(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        itemCount: localGroups.length,
-                        onReorder: (oldIdx, newIdx) => _onReorderGroups(oldIdx, newIdx, localGroups),
-                        proxyDecorator: (child, index, animation) => Material(
-                          color: Colors.transparent,
-                          elevation: 0,
-                          child: child,
+        child: SafeArea(
+          bottom: false,
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              // GROUPS TAB
+              groupsAsync.when(
+                data: (groups) {
+                  if (groups.isEmpty) {
+                    return Center(
+                      child: Text(
+                        s.manualSortNoGroups,
+                        style: AppTheme.withRabarIfKurdish(
+                          uiLocale,
+                          const TextStyle(color: SettingsStyle.subtitle),
                         ),
-                        itemBuilder: (context, index) {
-                          final g = localGroups[index];
-                          return Padding(
-                            key: ValueKey(g.name),
-                            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-                            child: SettingsCard(
-                              accent: accent,
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                              child: Row(
-                                children: [
-                                  SettingsIconChip(
-                                    icon: Icons.folder_rounded,
-                                    color: accent,
-                                    size: 36,
+                      ),
+                    );
+                  }
+                  // Use a local copy to allow immediate drag-drop visual update before provider rebuilds
+                  final localGroups = List<ChannelGroup>.from(groups);
+                  return ReorderableListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    itemCount: localGroups.length,
+                    onReorder: (oldIdx, newIdx) => _onReorderGroups(oldIdx, newIdx, localGroups),
+                    proxyDecorator: (child, index, animation) => Material(
+                      color: Colors.transparent,
+                      elevation: 0,
+                      child: child,
+                    ),
+                    itemBuilder: (context, index) {
+                      final g = localGroups[index];
+                      return Padding(
+                        key: ValueKey(g.name),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+                        child: SettingsCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          child: Row(
+                            children: [
+                              SettingsIconChip(
+                                icon: Icons.folder_rounded,
+                                color: accent,
+                                size: 36,
+                              ),
+                              const SizedBox(width: 13),
+                              Expanded(
+                                child: Text(
+                                  g.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: SettingsStyle.title,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14.5,
                                   ),
-                                  const SizedBox(width: 13),
-                                  Expanded(
-                                    child: Text(
-                                      g.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: SettingsStyle.title,
-                                        fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.drag_indicator_rounded,
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
+                loading: () => Center(child: CircularProgressIndicator(color: accent)),
+                error: (_, __) => const Center(child: Text('Error loading groups')),
+              ),
+
+              // CHANNELS TAB
+              channelsAsync.when(
+                data: (channels) {
+                  if (channels.isEmpty) {
+                    return Center(
+                      child: Text(
+                        s.noChannels,
+                        style: AppTheme.withRabarIfKurdish(
+                          uiLocale,
+                          const TextStyle(color: SettingsStyle.subtitle),
+                        ),
+                      ),
+                    );
+                  }
+
+                  final groupNames = channels.map((c) => c.group).toSet().toList();
+                  groupNames.sort();
+
+                  if (_selectedGroup == null && groupNames.isNotEmpty) {
+                    _selectedGroup = groupNames.first;
+                  }
+
+                  final groupChannels = channels.where((c) => c.group == _selectedGroup).toList();
+
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+                        child: SettingsCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                          child: Row(
+                            children: [
+                              SettingsIconChip(
+                                icon: Icons.filter_list_rounded,
+                                color: accent,
+                                size: 34,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    value: _selectedGroup,
+                                    isExpanded: true,
+                                    dropdownColor: AppTheme.surfaceElevated,
+                                    iconEnabledColor: Colors.white.withValues(alpha: 0.4),
+                                    style: AppTheme.withRabarIfKurdish(
+                                      uiLocale,
+                                      const TextStyle(
+                                        color: Colors.white,
                                         fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
+                                    items: groupNames
+                                        .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                                        .toList(),
+                                    onChanged: (val) => setState(() => _selectedGroup = val),
                                   ),
-                                  const SizedBox(width: 8),
-                                  Icon(
-                                    Icons.drag_indicator_rounded,
-                                    color: Colors.white.withValues(alpha: 0.35),
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      );
-                    },
-                    loading: () => Center(child: CircularProgressIndicator(color: accent)),
-                    error: (_, __) => const Center(child: Text('Error loading groups')),
-                  ),
-
-                  // CHANNELS TAB
-                  channelsAsync.when(
-                    data: (channels) {
-                      if (channels.isEmpty) {
-                        return Center(
-                          child: Text(
-                            s.noChannels,
-                            style: AppTheme.withRabarIfKurdish(
-                              uiLocale,
-                              const TextStyle(color: SettingsStyle.subtitle),
-                            ),
+                            ],
                           ),
-                        );
-                      }
-
-                      final groupNames = channels.map((c) => c.group).toSet().toList();
-                      groupNames.sort();
-
-                      if (_selectedGroup == null && groupNames.isNotEmpty) {
-                        _selectedGroup = groupNames.first;
-                      }
-
-                      final groupChannels = channels.where((c) => c.group == _selectedGroup).toList();
-
-                      return Column(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-                            child: SettingsCard(
-                              accent: accent,
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                              child: Row(
-                                children: [
-                                  SettingsIconChip(
-                                    icon: Icons.filter_list_rounded,
-                                    color: accent,
-                                    size: 34,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: DropdownButtonHideUnderline(
-                                      child: DropdownButton<String>(
-                                        value: _selectedGroup,
-                                        isExpanded: true,
-                                        dropdownColor: AppTheme.surfaceElevated,
-                                        iconEnabledColor: Colors.white.withValues(alpha: 0.4),
-                                        style: AppTheme.withRabarIfKurdish(
-                                          uiLocale,
-                                          const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 14.5,
-                                            fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Expanded(
+                        child: ReorderableListView.builder(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          itemCount: groupChannels.length,
+                          onReorder: (oldIdx, newIdx) =>
+                              _onReorderChannels(oldIdx, newIdx, groupChannels),
+                          proxyDecorator: (child, index, animation) => Material(
+                            color: Colors.transparent,
+                            elevation: 0,
+                            child: child,
+                          ),
+                          itemBuilder: (context, index) {
+                            final c = groupChannels[index];
+                            final key = c.url.isNotEmpty ? c.url : c.name;
+                            return Padding(
+                              key: ValueKey(key),
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+                              child: SettingsCard(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                                child: Row(
+                                  children: [
+                                    SettingsIconChip(
+                                      icon: Icons.live_tv_rounded,
+                                      color: const Color(0xFF64D2FF),
+                                      size: 36,
+                                    ),
+                                    const SizedBox(width: 13),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            c.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: SettingsStyle.title,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 14.5,
+                                            ),
                                           ),
-                                        ),
-                                        items: groupNames
-                                            .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                                            .toList(),
-                                        onChanged: (val) => setState(() => _selectedGroup = val),
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            c.type.toUpperCase(),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: accent.withValues(alpha: 0.85),
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w800,
+                                              letterSpacing: 0.6,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: ReorderableListView.builder(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              itemCount: groupChannels.length,
-                              onReorder: (oldIdx, newIdx) =>
-                                  _onReorderChannels(oldIdx, newIdx, groupChannels),
-                              proxyDecorator: (child, index, animation) => Material(
-                                color: Colors.transparent,
-                                elevation: 0,
-                                child: child,
-                              ),
-                              itemBuilder: (context, index) {
-                                final c = groupChannels[index];
-                                final key = c.url.isNotEmpty ? c.url : c.name;
-                                return Padding(
-                                  key: ValueKey(key),
-                                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
-                                  child: SettingsCard(
-                                    accent: accent,
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                                    child: Row(
-                                      children: [
-                                        SettingsIconChip(
-                                          icon: Icons.live_tv_rounded,
-                                          color: const Color(0xFF64D2FF),
-                                          size: 36,
-                                        ),
-                                        const SizedBox(width: 13),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                c.name,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(
-                                                  color: SettingsStyle.title,
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 14.5,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 3),
-                                              Text(
-                                                c.type.toUpperCase(),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: accent.withValues(alpha: 0.85),
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w800,
-                                                  letterSpacing: 0.6,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Icon(
-                                          Icons.drag_indicator_rounded,
-                                          color: Colors.white.withValues(alpha: 0.35),
-                                        ),
-                                      ],
+                                    const SizedBox(width: 8),
+                                    Icon(
+                                      Icons.drag_indicator_rounded,
+                                      color: Colors.white.withValues(alpha: 0.35),
                                     ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  );
+                },
                     loading: () => Center(child: CircularProgressIndicator(color: accent)),
                     error: (_, __) => const Center(child: Text('Error loading channels')),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
       ),
     );
   }

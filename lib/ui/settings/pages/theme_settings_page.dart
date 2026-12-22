@@ -88,7 +88,6 @@ class ThemeSettingsPage extends ConsumerWidget {
             index: 4,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 children: [
@@ -185,13 +184,6 @@ class _ThemeCard extends StatelessWidget {
               width: isSelected ? 2 : 1,
             ),
             boxShadow: [
-              if (isSelected)
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.30),
-                  blurRadius: 22,
-                  spreadRadius: -4,
-                  offset: const Offset(0, 6),
-                ),
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.55),
                 blurRadius: 12,
@@ -234,13 +226,6 @@ class _ThemeCard extends StatelessWidget {
                             shape: BoxShape.circle,
                             color: accent,
                             border: Border.all(color: Colors.white, width: 2),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.55),
-                                blurRadius: 10,
-                                spreadRadius: -2,
-                              ),
-                            ],
                           ),
                         ),
                         const Spacer(),

@@ -7,8 +7,8 @@ import '../settings_kit.dart';
 
 /// Shell shared by every settings sub-page.
 ///
-/// Draws the backdrop, the blurred app bar and two soft accent blooms, then
-/// hands the remaining space to [child].
+/// Draws the backdrop and the blurred app bar, then hands the remaining space
+/// to [child].
 class BaseSettingsPage extends ConsumerWidget {
   final String title;
   final Widget child;
@@ -98,23 +98,9 @@ class BaseSettingsPage extends ConsumerWidget {
         decoration: BoxDecoration(
           gradient: AppTheme.settingsBackdropGradient(uiSettings.gradientPreset),
         ),
-        child: Stack(
-          children: [
-            Positioned(
-              top: -110,
-              right: -90,
-              child: SettingsGlow(color: accent, size: 320, strength: 0.13),
-            ),
-            Positioned(
-              bottom: -140,
-              left: -110,
-              child: SettingsGlow(color: accent, size: 340, strength: 0.07),
-            ),
-            SafeArea(
-              bottom: false,
-              child: child,
-            ),
-          ],
+        child: SafeArea(
+          bottom: false,
+          child: child,
         ),
       ),
     );

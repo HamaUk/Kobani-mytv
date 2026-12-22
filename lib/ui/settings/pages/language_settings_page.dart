@@ -40,7 +40,6 @@ class LanguageSettingsPage extends ConsumerWidget {
             index: 0,
             reduceMotion: uiSettings.reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Column(
                 children: [
@@ -63,7 +62,6 @@ class LanguageSettingsPage extends ConsumerWidget {
             index: 1,
             reduceMotion: uiSettings.reduceMotion,
             child: SettingsCard(
-              accent: accent,
               child: SettingsNote(text: s.sectionLanguageSub, icon: Icons.language_rounded),
             ),
           ),

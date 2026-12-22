@@ -32,7 +32,6 @@ import '../../services/playlist_service.dart';
 import '../../services/settings_service.dart';
 
 import 'package:intl/intl.dart' as intl;
-import '../admin/admin_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 import '../player/player_screen.dart';
 import '../player/movie_player_page.dart';
@@ -47,8 +46,6 @@ import '../../widgets/dynamic_background.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
 
-  // Admin portal is handled via AdminScreen with local owner credentials.
-
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
@@ -59,8 +56,6 @@ class DashboardScreen extends ConsumerStatefulWidget {
 class _DashboardScreenState extends ConsumerState<DashboardScreen>
     with SingleTickerProviderStateMixin {
   final TmdbService _tmdb = TmdbService();
-  int _adminLogoTaps = 0;
-  Timer? _adminTapResetTimer;
 
   /// 0 Live TV, 1 Movies, 2 Sport
   int _navIndex = 0;
@@ -202,7 +197,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
   @override
   void dispose() {
-    _adminTapResetTimer?.cancel();
     _searchController.dispose();
     _sidebarShimmerCtrl.dispose();
     super.dispose();
@@ -213,27 +207,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (imageUrl == null || imageUrl.isEmpty) return;
     final palette = await PaletteService.instance.generate(imageUrl);
     if (mounted) setState(() => _dynamicPalette = palette);
-  }
-
-  void _onLogoTapForAdminPortal() {
-    _adminTapResetTimer?.cancel();
-    _adminTapResetTimer = Timer(const Duration(seconds: 3), () {
-      if (mounted) setState(() => _adminLogoTaps = 0);
-    });
-    setState(() => _adminLogoTaps++);
-    if (_adminLogoTaps >= 7) {
-      _adminTapResetTimer?.cancel();
-      setState(() => _adminLogoTaps = 0);
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const AdminScreen()),
-      ).then((_) {
-        if (mounted) {
-          ref.invalidate(channelsProvider);
-          ref.invalidate(groupsProvider);
-        }
-      });
-    }
   }
 
   Future<void> _openSettings() async {
@@ -719,7 +692,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   context,
                   s,
                   16.0,
-                  false,
                   // ── Movies tab: bundled MyTV catalogue ──────────────────
                   // Was `KurdfilmMoviesTab`, which pulled its list from
                   // app.kurdfilm.krd / beenar.net / movieskurdish.com and opened
@@ -780,7 +752,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     BuildContext context,
     AppStrings s,
     double pad,
-    bool tv,
     Widget expandedChild,
     AppSettingsData settings,
   ) {
@@ -789,7 +760,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _buildTopBar(context, s, pad, tv),
+          _buildTopBar(context, s, pad),
           const _GlobalAnnouncementTicker(),
           if (_searchOpen) _buildSearchField(s, pad),
           Expanded(child: expandedChild),
@@ -805,7 +776,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final bodyColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!isTv) _buildTopBar(context, s, pad, tv),
+        if (!isTv) _buildTopBar(context, s, pad),
         const _GlobalAnnouncementTicker(),
         if (_searchOpen) _buildSearchField(s, pad),
         Expanded(child: expandedChild),
@@ -918,10 +889,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           child: IntrinsicHeight(
                             child: Column(
                               children: [
-                                GestureDetector(
-                                  onTap: _onLogoTapForAdminPortal,
-                                  child: KobaniWordmark(height: isCompact ? 18 : 24),
-                                ),
+                                // Plain brand mark — the admin portal is no
+                                // longer reachable from here; it opens from the
+                                // settings footer now.
+                                KobaniWordmark(height: isCompact ? 18 : 24),
                                 SizedBox(height: isCompact ? 20 : 60),
                                 _railItem(s, 0, Icons.live_tv_rounded, s.navLiveTv, _navIndex == 0, isCompact: isCompact),
                                 SizedBox(height: isCompact ? 8 : 16),
@@ -1005,7 +976,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     BuildContext context,
     AppStrings s,
     double pad,
-    bool tv,
   ) {
     final landscape = MediaQuery.orientationOf(context) == Orientation.landscape;
     return Padding(
@@ -1022,26 +992,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             ),
           ),
           const SizedBox(width: 8),
-          // Glass Logo Container
-          if (!landscape)
-            Expanded(
-              child: _glassContainer(
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  onTap: _onLogoTapForAdminPortal,
-                  borderRadius: BorderRadius.circular(14),
-                  child: SizedBox(
-                    width: double.infinity,
-                    height: tv ? 48 : 44,
-                    child: Center(
-                      child: KobaniWordmark(height: tv ? 30 : 26),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          else
-            const Spacer(),
+          // The logo used to sit here inside a bordered glass box and open the
+          // admin portal on repeated taps. Both are gone: the top bar now holds
+          // only the settings button and the search toggle, and the admin portal
+          // is reached from the settings footer instead.
+          const Spacer(),
           const SizedBox(width: 8),
           // Glass Search Toggle
           _glassContainer(

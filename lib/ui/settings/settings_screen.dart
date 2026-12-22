@@ -7,7 +7,9 @@ import '../../core/theme.dart';
 import '../../l10n/app_strings.dart';
 import '../../providers/app_locale_provider.dart';
 import '../../providers/ui_settings_provider.dart';
+import '../../services/playlist_service.dart';
 import '../../widgets/kobani_wordmark.dart';
+import '../admin/admin_screen.dart';
 import 'settings_kit.dart';
 
 import 'pages/theme_settings_page.dart';
@@ -76,156 +78,138 @@ class SettingsScreen extends ConsumerWidget {
         decoration: BoxDecoration(
           gradient: AppTheme.settingsBackdropGradient(uiSettings.gradientPreset),
         ),
-        child: Stack(
-          children: [
-            // Two soft blooms behind the content give the page depth without
-            // competing with the cards.
-            Positioned(
-              top: -120,
-              right: -100,
-              child: SettingsGlow(color: accent, size: 340, strength: 0.14),
+        child: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              SettingsStyle.pagePadding,
+              14,
+              SettingsStyle.pagePadding,
+              32,
             ),
-            Positioned(
-              bottom: -160,
-              left: -120,
-              child: SettingsGlow(color: accent, size: 360, strength: 0.08),
-            ),
-            SafeArea(
-              bottom: false,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  SettingsStyle.pagePadding,
-                  14,
-                  SettingsStyle.pagePadding,
-                  32,
+            children: [
+              SettingsEntrance(
+                index: 0,
+                reduceMotion: reduceMotion,
+                child: _SettingsHero(
+                  s: s,
+                  accent: accent,
+                  uiLocale: uiLocale,
+                  uiSettings: uiSettings,
                 ),
-                children: [
-                  SettingsEntrance(
-                    index: 0,
-                    reduceMotion: reduceMotion,
-                    child: _SettingsHero(
-                      s: s,
-                      accent: accent,
-                      uiLocale: uiLocale,
-                      uiSettings: uiSettings,
-                    ),
-                  ),
-                  const SizedBox(height: SettingsStyle.sectionGap),
-
-                  // ── Personalization ──────────────────────────────────────
-                  SettingsEntrance(
-                    index: 1,
-                    reduceMotion: reduceMotion,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SettingsSectionHeader(
-                          label: s.settingsGroupPersonalization,
-                          accent: accent,
-                        ),
-                        SettingsCard(
-                          accent: accent,
-                          child: Column(
-                            children: [
-                              SettingsNavTile(
-                                title: s.sectionInterface,
-                                subtitle: s.sectionInterfaceSub,
-                                icon: Icons.palette_rounded,
-                                iconColor: const Color(0xFFBF5AF2),
-                                accent: accent,
-                                badge: gradientPresetLabel(uiSettings.gradientPreset, s),
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const ThemeSettingsPage()),
-                                ),
-                              ),
-                              const SettingsRowDivider(),
-                              SettingsNavTile(
-                                title: s.manualSortTitle,
-                                subtitle: s.manualSortSub,
-                                icon: Icons.reorder_rounded,
-                                iconColor: const Color(0xFFFF9F0A),
-                                accent: accent,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const ManualSortSettingsPage()),
-                                ),
-                              ),
-                              const SettingsRowDivider(),
-                              SettingsNavTile(
-                                title: s.sectionLanguage,
-                                subtitle: s.sectionLanguageSub,
-                                icon: Icons.translate_rounded,
-                                iconColor: const Color(0xFF0A84FF),
-                                accent: accent,
-                                badge: _languageTag(uiLocale),
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const LanguageSettingsPage()),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: SettingsStyle.sectionGap),
-
-                  // ── Playback & Device ────────────────────────────────────
-                  SettingsEntrance(
-                    index: 2,
-                    reduceMotion: reduceMotion,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SettingsSectionHeader(
-                          label: s.settingsGroupPlayback,
-                          accent: accent,
-                        ),
-                        SettingsCard(
-                          accent: accent,
-                          child: Column(
-                            children: [
-                              SettingsNavTile(
-                                title: s.sectionPlayback,
-                                subtitle: s.sectionPlaybackSub,
-                                icon: Icons.play_circle_outline_rounded,
-                                iconColor: const Color(0xFFFF6B00),
-                                accent: accent,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const PlaybackSettingsPage()),
-                                ),
-                              ),
-                              const SettingsRowDivider(),
-                              SettingsNavTile(
-                                title: s.sectionDiagnostics,
-                                subtitle: s.sectionDiagnosticsSub,
-                                icon: Icons.monitor_heart_rounded,
-                                iconColor: const Color(0xFF5E5CE6),
-                                accent: accent,
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const DiagnosticSettingsPage()),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: SettingsStyle.sectionGap),
-                  SettingsEntrance(
-                    index: 3,
-                    reduceMotion: reduceMotion,
-                    child: _SettingsFooter(s: s, accent: accent),
-                  ),
-                ],
               ),
-            ),
-          ],
+              const SizedBox(height: SettingsStyle.sectionGap),
+
+              // ── Personalization ──────────────────────────────────────
+              SettingsEntrance(
+                index: 1,
+                reduceMotion: reduceMotion,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SettingsSectionHeader(
+                      label: s.settingsGroupPersonalization,
+                      accent: accent,
+                    ),
+                    SettingsCard(
+                      child: Column(
+                        children: [
+                          SettingsNavTile(
+                            title: s.sectionInterface,
+                            subtitle: s.sectionInterfaceSub,
+                            icon: Icons.palette_rounded,
+                            iconColor: const Color(0xFFBF5AF2),
+                            accent: accent,
+                            badge: gradientPresetLabel(uiSettings.gradientPreset, s),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const ThemeSettingsPage()),
+                            ),
+                          ),
+                          const SettingsRowDivider(),
+                          SettingsNavTile(
+                            title: s.manualSortTitle,
+                            subtitle: s.manualSortSub,
+                            icon: Icons.reorder_rounded,
+                            iconColor: const Color(0xFFFF9F0A),
+                            accent: accent,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const ManualSortSettingsPage()),
+                            ),
+                          ),
+                          const SettingsRowDivider(),
+                          SettingsNavTile(
+                            title: s.sectionLanguage,
+                            subtitle: s.sectionLanguageSub,
+                            icon: Icons.translate_rounded,
+                            iconColor: const Color(0xFF0A84FF),
+                            accent: accent,
+                            badge: _languageTag(uiLocale),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const LanguageSettingsPage()),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SettingsStyle.sectionGap),
+
+              // ── Playback & Device ────────────────────────────────────
+              SettingsEntrance(
+                index: 2,
+                reduceMotion: reduceMotion,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SettingsSectionHeader(
+                      label: s.settingsGroupPlayback,
+                      accent: accent,
+                    ),
+                    SettingsCard(
+                      child: Column(
+                        children: [
+                          SettingsNavTile(
+                            title: s.sectionPlayback,
+                            subtitle: s.sectionPlaybackSub,
+                            icon: Icons.play_circle_outline_rounded,
+                            iconColor: const Color(0xFFFF6B00),
+                            accent: accent,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const PlaybackSettingsPage()),
+                            ),
+                          ),
+                          const SettingsRowDivider(),
+                          SettingsNavTile(
+                            title: s.sectionDiagnostics,
+                            subtitle: s.sectionDiagnosticsSub,
+                            icon: Icons.monitor_heart_rounded,
+                            iconColor: const Color(0xFF5E5CE6),
+                            accent: accent,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const DiagnosticSettingsPage()),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: SettingsStyle.sectionGap),
+              SettingsEntrance(
+                index: 3,
+                reduceMotion: reduceMotion,
+                child: _SettingsFooter(s: s, accent: accent),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -259,7 +243,6 @@ class _SettingsHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SettingsCard(
-      accent: accent,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -322,20 +305,69 @@ class _SettingsHero extends StatelessWidget {
 }
 
 /// Version + brand strip closing the page.
-class _SettingsFooter extends StatefulWidget {
+///
+/// Tapping the strip [adminTapCount] times within [adminTapWindow] opens the
+/// admin portal — the only way in, so the entry stays invisible to regular
+/// users. The tap target is padded well beyond the text so the gesture is
+/// comfortable to perform on a phone.
+class _SettingsFooter extends ConsumerStatefulWidget {
   const _SettingsFooter({required this.s, required this.accent});
 
   final AppStrings s;
   final Color accent;
 
+  /// Taps needed to open the admin portal.
+  static const int adminTapCount = 8;
+
+  /// Window in which those taps have to happen.
+  static const Duration adminTapWindow = Duration(seconds: 4);
+
   @override
-  State<_SettingsFooter> createState() => _SettingsFooterState();
+  ConsumerState<_SettingsFooter> createState() => _SettingsFooterState();
 }
 
-class _SettingsFooterState extends State<_SettingsFooter> {
+class _SettingsFooterState extends ConsumerState<_SettingsFooter> {
   // Cached so a rebuild (theme change, locale change) does not re-query the
   // platform channel and briefly flash the strip back to empty.
   late final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
+
+  // ── Hidden admin gesture ─────────────────────────────────────────────────
+  int _adminTaps = 0;
+  DateTime? _adminTapWindowStart;
+
+  void _onFooterTap() {
+    final now = DateTime.now();
+    final start = _adminTapWindowStart;
+
+    // First tap, or the previous attempt timed out: start a fresh window.
+    if (start == null || now.difference(start) > _SettingsFooter.adminTapWindow) {
+      _adminTapWindowStart = now;
+      _adminTaps = 1;
+      return;
+    }
+
+    _adminTaps++;
+
+    if (_adminTaps >= _SettingsFooter.adminTapCount) {
+      _adminTaps = 0;
+      _adminTapWindowStart = null;
+      _openAdminPortal();
+    }
+  }
+
+  Future<void> _openAdminPortal() async {
+    if (!mounted) return;
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => const AdminScreen()),
+    );
+    if (!mounted) return;
+    // The admin portal can change channels, groups and settings, so refresh
+    // everything the dashboard reads when we come back.
+    ref.invalidate(channelsProvider);
+    ref.invalidate(groupsProvider);
+    ref.invalidate(appUiSettingsProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -360,42 +392,49 @@ class _SettingsFooterState extends State<_SettingsFooter> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  s.appBrand,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.42),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-                if (version != null) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Container(
-                      width: 3,
-                      height: 3,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: accent.withValues(alpha: 0.6),
+            const SizedBox(height: 6),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _onFooterTap,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      s.appBrand,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.42),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
                       ),
                     ),
-                  ),
-                  Text(
-                    version,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.32),
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                ],
-              ],
+                    if (version != null) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Container(
+                          width: 3,
+                          height: 3,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: accent.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        version,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.32),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ],
         );

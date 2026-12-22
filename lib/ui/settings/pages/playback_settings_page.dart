@@ -56,7 +56,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
             index: 1,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 children: [
@@ -105,7 +104,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
             index: 3,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.only(top: 4, bottom: 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +250,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
             index: 5,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,7 +286,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
             index: 7,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 children: [
@@ -342,7 +338,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
                   ),
                 ),
                 SettingsCard(
-                  accent: accent,
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
@@ -370,7 +365,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
             index: 10,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.only(top: 4, bottom: 8),
               child: SettingsSliderTile(
                 label: s.infoCardTitle,
@@ -410,7 +404,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
                   ),
                 ),
                 SettingsCard(
-                  accent: accent,
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(
                     children: [
@@ -441,7 +434,6 @@ class PlaybackSettingsPage extends ConsumerWidget {
             index: 14,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(
                 children: [
@@ -529,14 +521,6 @@ class _ColorDot extends StatelessWidget {
             color: selected ? accent : Colors.white.withValues(alpha: 0.18),
             width: selected ? 3 : 1,
           ),
-          boxShadow: [
-            if (selected)
-              BoxShadow(
-                color: accent.withValues(alpha: 0.45),
-                blurRadius: 14,
-                spreadRadius: -3,
-              ),
-          ],
         ),
         child: selected
             ? Icon(
@@ -585,14 +569,6 @@ class _BgChoice extends StatelessWidget {
                   color: selected ? accent : Colors.white.withValues(alpha: 0.18),
                   width: selected ? 2 : 1,
                 ),
-                boxShadow: [
-                  if (selected)
-                    BoxShadow(
-                      color: accent.withValues(alpha: 0.32),
-                      blurRadius: 14,
-                      spreadRadius: -4,
-                    ),
-                ],
               ),
             ),
             const SizedBox(height: 7),

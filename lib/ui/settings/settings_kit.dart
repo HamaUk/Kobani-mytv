@@ -67,34 +67,23 @@ class SettingsCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = EdgeInsets.zero,
-    this.accent,
     this.blur = 18,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
-
-  /// When set, a soft coloured glow is painted under the card.
-  final Color? accent;
   final double blur;
 
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(SettingsStyle.cardRadius);
-    final glow = accent;
 
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [
-          if (glow != null)
-            BoxShadow(
-              color: glow.withValues(alpha: 0.10),
-              blurRadius: 30,
-              spreadRadius: -8,
-              offset: const Offset(0, 12),
-            ),
-          const BoxShadow(
+        // A plain drop shadow for depth — no coloured glow around the card.
+        boxShadow: const [
+          BoxShadow(
             color: Color(0x66000000),
             blurRadius: 18,
             offset: Offset(0, 8),
@@ -131,7 +120,7 @@ class SettingsCard extends StatelessWidget {
   }
 }
 
-/// Uppercase group label with a glowing accent tick.
+/// Uppercase group label with an accent tick.
 class SettingsSectionHeader extends StatelessWidget {
   const SettingsSectionHeader({
     super.key,
@@ -158,13 +147,6 @@ class SettingsSectionHeader extends StatelessWidget {
             decoration: BoxDecoration(
               color: accent,
               borderRadius: BorderRadius.circular(2),
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.65),
-                  blurRadius: 9,
-                  spreadRadius: 1,
-                ),
-              ],
             ),
           ),
           const SizedBox(width: 10),
@@ -242,14 +224,6 @@ class SettingsIconChip extends StatelessWidget {
           ],
         ),
         border: Border.all(color: color.withValues(alpha: 0.38), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.24),
-            blurRadius: 16,
-            spreadRadius: -5,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: iconAsset != null
           ? Image.asset(
@@ -585,14 +559,6 @@ class SettingsChoiceTile extends StatelessWidget {
                     color: selected ? accent : Colors.white.withValues(alpha: 0.26),
                     width: selected ? 2 : 1.5,
                   ),
-                  boxShadow: [
-                    if (selected)
-                      BoxShadow(
-                        color: accent.withValues(alpha: 0.40),
-                        blurRadius: 12,
-                        spreadRadius: -3,
-                      ),
-                  ],
                 ),
                 child: AnimatedScale(
                   scale: selected ? 1 : 0,
@@ -686,14 +652,6 @@ class _SettingsChip extends StatelessWidget {
               color: selected ? accent : Colors.white.withValues(alpha: 0.12),
               width: selected ? 1.6 : 1,
             ),
-            boxShadow: [
-              if (selected)
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.28),
-                  blurRadius: 14,
-                  spreadRadius: -4,
-                ),
-            ],
           ),
           child: Text(
             label,
@@ -866,40 +824,6 @@ class SettingsEntrance extends StatelessWidget {
         );
       },
       child: child,
-    );
-  }
-}
-
-/// Soft coloured bloom used as a backdrop accent.
-class SettingsGlow extends StatelessWidget {
-  const SettingsGlow({
-    super.key,
-    required this.color,
-    this.size = 340,
-    this.strength = 0.10,
-  });
-
-  final Color color;
-  final double size;
-  final double strength;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            colors: [
-              color.withValues(alpha: strength),
-              color.withValues(alpha: 0.0),
-            ],
-            stops: const [0.0, 1.0],
-          ),
-        ),
-      ),
     );
   }
 }

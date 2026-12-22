@@ -169,7 +169,6 @@ class _DiagnosticSettingsPageState extends ConsumerState<DiagnosticSettingsPage>
             index: 1,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.all(14),
               child: Row(
                 children: [
@@ -213,7 +212,6 @@ class _DiagnosticSettingsPageState extends ConsumerState<DiagnosticSettingsPage>
             index: 3,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,7 +311,6 @@ class _DiagnosticSettingsPageState extends ConsumerState<DiagnosticSettingsPage>
             index: 5,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               padding: const EdgeInsets.all(14),
               child: Column(
                 children: [
@@ -355,7 +352,6 @@ class _DiagnosticSettingsPageState extends ConsumerState<DiagnosticSettingsPage>
             index: 6,
             reduceMotion: reduceMotion,
             child: SettingsCard(
-              accent: accent,
               child: SettingsNavTile(
                 title: s.refreshChannelsTitle,
                 subtitle: s.refreshChannelsSub,

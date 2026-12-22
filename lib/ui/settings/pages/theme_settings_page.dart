@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'base_settings_page.dart';
+import '../settings_kit.dart';
 import '../../../core/theme.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../providers/app_locale_provider.dart';
@@ -14,110 +15,137 @@ class ThemeSettingsPage extends ConsumerWidget {
     final uiLocale = ref.watch(appLocaleProvider);
     final s = AppStrings(uiLocale);
     final uiSettings = ref.watch(appUiSettingsProvider).asData?.value ?? const AppSettingsData();
+    final accent = AppTheme.accentColor(uiSettings.gradientPreset);
+    final reduceMotion = uiSettings.reduceMotion;
 
     return BaseSettingsPage(
       title: s.sectionInterface,
+      subtitle: s.sectionInterfaceSub,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(
+          SettingsStyle.pagePadding,
+          16,
+          SettingsStyle.pagePadding,
+          32,
+        ),
         children: [
-          Text(
-            s.sectionGradientTheme,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: Theme.of(context).primaryColor,
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            s.gradientThemeCaption,
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13),
-          ),
-          const SizedBox(height: 16),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 16,
-              mainAxisSpacing: 16,
-              childAspectRatio: 1.2,
+          SettingsEntrance(
+            index: 0,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(
+              label: s.sectionGradientTheme,
+              accent: accent,
             ),
-            itemCount: AppGradientPreset.values.length,
-            itemBuilder: (context, index) {
-              final preset = AppGradientPreset.values[index];
-              final isSelected = uiSettings.gradientPreset == preset;
-              return _ThemeCard(
-                preset: preset,
-                title: _gradientPresetTitle(preset),
-                isSelected: isSelected,
-                onTap: () {
-                  ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(gradientPreset: preset));
-                },
-              );
-            },
           ),
-          const SizedBox(height: 32),
-          glassCard(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: Text(s.reduceMotionTitle, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.reduceMotionSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.reduceMotion,
-                  activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
-                  activeThumbColor: Theme.of(context).primaryColor,
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(reduceMotion: v)),
-                ),
-                const Divider(color: Colors.white12, height: 1),
-                SwitchListTile(
-                  title: Text(s.clock12Title, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.clock12Sub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.clock12h,
-                  activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
-                  activeThumbColor: Theme.of(context).primaryColor,
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(clock12h: v)),
-                ),
-                const Divider(color: Colors.white12, height: 1),
-                SwitchListTile(
-                  title: Text(s.resolutionBadgeTitle, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.resolutionBadgeSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.showResolutionBadge,
-                  activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
-                  activeThumbColor: Theme.of(context).primaryColor,
-                  onChanged: (v) => ref
-                      .read(appUiSettingsProvider.notifier)
-                      .apply(uiSettings.copyWith(showResolutionBadge: v)),
-                ),
-                const Divider(color: Colors.white12, height: 1),
-                SwitchListTile(
-                  title: Text(s.doubleBackTitle, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.doubleBackSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.doubleBackToExit,
-                  activeTrackColor: Theme.of(context).primaryColor.withValues(alpha: 0.45),
-                  activeThumbColor: Theme.of(context).primaryColor,
-                  onChanged: (v) => ref
-                      .read(appUiSettingsProvider.notifier)
-                      .apply(uiSettings.copyWith(doubleBackToExit: v)),
-                ),
-              ],
+          SettingsEntrance(
+            index: 1,
+            reduceMotion: reduceMotion,
+            child: Text(
+              s.gradientThemeCaption,
+              style: const TextStyle(
+                color: SettingsStyle.caption,
+                fontSize: 12.5,
+                height: 1.35,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          SettingsEntrance(
+            index: 2,
+            reduceMotion: reduceMotion,
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 14,
+                childAspectRatio: 1.16,
+              ),
+              itemCount: AppGradientPreset.values.length,
+              itemBuilder: (context, index) {
+                final preset = AppGradientPreset.values[index];
+                return _ThemeCard(
+                  preset: preset,
+                  title: gradientPresetLabel(preset, s),
+                  isSelected: uiSettings.gradientPreset == preset,
+                  onTap: () {
+                    ref
+                        .read(appUiSettingsProvider.notifier)
+                        .apply(uiSettings.copyWith(gradientPreset: preset));
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: SettingsStyle.sectionGap),
+          SettingsEntrance(
+            index: 3,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: s.settingsGroupBehaviour, accent: accent),
+          ),
+          SettingsEntrance(
+            index: 4,
+            reduceMotion: reduceMotion,
+            child: SettingsCard(
+              accent: accent,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  SettingsSwitchTile(
+                    title: s.reduceMotionTitle,
+                    subtitle: s.reduceMotionSub,
+                    value: uiSettings.reduceMotion,
+                    accent: accent,
+                    icon: Icons.animation_rounded,
+                    iconColor: const Color(0xFFBF5AF2),
+                    onChanged: (v) => ref
+                        .read(appUiSettingsProvider.notifier)
+                        .apply(uiSettings.copyWith(reduceMotion: v)),
+                  ),
+                  const SettingsRowDivider(indent: 14),
+                  SettingsSwitchTile(
+                    title: s.clock12Title,
+                    subtitle: s.clock12Sub,
+                    value: uiSettings.clock12h,
+                    accent: accent,
+                    icon: Icons.schedule_rounded,
+                    iconColor: const Color(0xFF0A84FF),
+                    onChanged: (v) => ref
+                        .read(appUiSettingsProvider.notifier)
+                        .apply(uiSettings.copyWith(clock12h: v)),
+                  ),
+                  const SettingsRowDivider(indent: 14),
+                  SettingsSwitchTile(
+                    title: s.resolutionBadgeTitle,
+                    subtitle: s.resolutionBadgeSub,
+                    value: uiSettings.showResolutionBadge,
+                    accent: accent,
+                    icon: Icons.hd_rounded,
+                    iconColor: const Color(0xFFFF9F0A),
+                    onChanged: (v) => ref
+                        .read(appUiSettingsProvider.notifier)
+                        .apply(uiSettings.copyWith(showResolutionBadge: v)),
+                  ),
+                  const SettingsRowDivider(indent: 14),
+                  SettingsSwitchTile(
+                    title: s.doubleBackTitle,
+                    subtitle: s.doubleBackSub,
+                    value: uiSettings.doubleBackToExit,
+                    accent: accent,
+                    icon: Icons.keyboard_double_arrow_left_rounded,
+                    iconColor: const Color(0xFF30D158),
+                    onChanged: (v) => ref
+                        .read(appUiSettingsProvider.notifier)
+                        .apply(uiSettings.copyWith(doubleBackToExit: v)),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
       ),
     );
-  }
-
-  String _gradientPresetTitle(AppGradientPreset preset) {
-    return switch (preset) {
-      AppGradientPreset.classic => 'Midnight',
-      AppGradientPreset.ocean => 'Ocean Abyss',
-      AppGradientPreset.goldSunset => 'Gold Sunset',
-      AppGradientPreset.violetHaze => 'Violet Haze',
-      AppGradientPreset.emberGlow => 'Ember Glow',
-      AppGradientPreset.emeraldForest => 'Emerald Forest',
-      AppGradientPreset.cyberpunk => 'Cyberpunk',
-      AppGradientPreset.midnightBlue => 'Midnight Blue',
-    };
   }
 }
 
@@ -142,79 +170,96 @@ class _ThemeCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         focusColor: Colors.white.withValues(alpha: 0.15),
         hoverColor: Colors.white.withValues(alpha: 0.1),
+        splashColor: accent.withValues(alpha: 0.14),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
+          duration: const Duration(milliseconds: 280),
           curve: Curves.easeOutQuart,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             gradient: AppTheme.shellGradient(preset),
             border: Border.all(
-              color: isSelected ? accent : Colors.white.withValues(alpha: 0.1),
-              width: isSelected ? 2.5 : 1.0,
+              color: isSelected ? accent : Colors.white.withValues(alpha: 0.10),
+              width: isSelected ? 2 : 1,
             ),
             boxShadow: [
               if (isSelected)
                 BoxShadow(
-                  color: accent.withValues(alpha: 0.3),
-                  blurRadius: 16,
-                  spreadRadius: 2,
+                  color: accent.withValues(alpha: 0.30),
+                  blurRadius: 22,
+                  spreadRadius: -4,
+                  offset: const Offset(0, 6),
                 ),
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.5),
-                blurRadius: 8,
-                offset: const Offset(0, 4),
+                color: Colors.black.withValues(alpha: 0.55),
+                blurRadius: 12,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
           child: Stack(
             children: [
-              // Decorative accent blob
-              Positioned(
-                right: -10,
-                top: -10,
-                child: Container(
-                  width: 60,
-                  height: 60,
+              // Diagonal accent wash so the card reads as a gradient swatch.
+              Positioned.fill(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: accent.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(18),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        accent.withValues(alpha: isSelected ? 0.34 : 0.22),
+                        Colors.transparent,
+                        accent.withValues(alpha: 0.06),
+                      ],
+                      stops: const [0.0, 0.55, 1.0],
+                    ),
                   ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.all(16.0),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Container(
-                          width: 20,
-                          height: 20,
+                          width: 22,
+                          height: 22,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: accent,
                             border: Border.all(color: Colors.white, width: 2),
                             boxShadow: [
-                              BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 6),
+                              BoxShadow(
+                                color: accent.withValues(alpha: 0.55),
+                                blurRadius: 10,
+                                spreadRadius: -2,
+                              ),
                             ],
                           ),
                         ),
-                        if (isSelected)
-                          Icon(Icons.check_circle_rounded, color: accent, size: 24),
+                        const Spacer(),
+                        AnimatedOpacity(
+                          duration: const Duration(milliseconds: 200),
+                          opacity: isSelected ? 1 : 0,
+                          child: Icon(Icons.check_circle_rounded, color: accent, size: 22),
+                        ),
                       ],
                     ),
                     Text(
                       title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: isSelected ? Colors.white : Colors.white70,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        fontSize: 15,
+                        fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                        fontSize: 14,
+                        height: 1.2,
                       ),
                     ),
                   ],

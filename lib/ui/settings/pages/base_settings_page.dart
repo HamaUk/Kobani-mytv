@@ -3,17 +3,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme.dart';
 import '../../../providers/ui_settings_provider.dart';
-import '../../../widgets/animated_gradient_border.dart';
+import '../settings_kit.dart';
 
+/// Shell shared by every settings sub-page.
+///
+/// Draws the backdrop, the blurred app bar and two soft accent blooms, then
+/// hands the remaining space to [child].
 class BaseSettingsPage extends ConsumerWidget {
   final String title;
   final Widget child;
 
-  const BaseSettingsPage({super.key, required this.title, required this.child});
+  /// Optional line under the title in the app bar.
+  final String? subtitle;
+
+  const BaseSettingsPage({
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final uiSettings = ref.watch(appUiSettingsProvider).asData?.value ?? const AppSettingsData();
+    final accent = AppTheme.accentColor(uiSettings.gradientPreset);
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundBlack,
@@ -22,14 +35,58 @@ class BaseSettingsPage extends ConsumerWidget {
         preferredSize: const Size.fromHeight(64),
         child: ClipRRect(
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
             child: AppBar(
-              backgroundColor: Colors.black.withValues(alpha: 0.5),
+              backgroundColor: Colors.black.withValues(alpha: 0.55),
+              surfaceTintColor: Colors.transparent,
               elevation: 0,
-              title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2, color: Colors.white)),
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                onPressed: () => Navigator.maybePop(context),
+              titleSpacing: 0,
+              leading: _SettingsBackButton(accent: accent),
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17,
+                      letterSpacing: 0.4,
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (subtitle != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: SettingsStyle.caption,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        accent.withValues(alpha: 0.45),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -41,31 +98,57 @@ class BaseSettingsPage extends ConsumerWidget {
         decoration: BoxDecoration(
           gradient: AppTheme.settingsBackdropGradient(uiSettings.gradientPreset),
         ),
-        child: SafeArea(
-          bottom: false,
-          child: child,
+        child: Stack(
+          children: [
+            Positioned(
+              top: -110,
+              right: -90,
+              child: SettingsGlow(color: accent, size: 320, strength: 0.13),
+            ),
+            Positioned(
+              bottom: -140,
+              left: -110,
+              child: SettingsGlow(color: accent, size: 340, strength: 0.07),
+            ),
+            SafeArea(
+              bottom: false,
+              child: child,
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-Widget glassCard({required Widget child}) {
-  return AnimatedGradientBorder(
-    borderWidth: 2,
-    borderRadius: BorderRadius.circular(24),
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.3),
-            borderRadius: BorderRadius.circular(24),
+/// Circular glass back button.
+class _SettingsBackButton extends StatelessWidget {
+  const _SettingsBackButton({required this.accent});
+
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: accent.withValues(alpha: 0.22), width: 1),
+        ),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.06),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.maybePop(context),
+            child: const SizedBox(
+              width: 38,
+              height: 38,
+              child: Icon(Icons.arrow_back_rounded, color: Colors.white, size: 19),
+            ),
           ),
-          child: child,
         ),
       ),
-    ),
-  );
+    );
+  }
 }

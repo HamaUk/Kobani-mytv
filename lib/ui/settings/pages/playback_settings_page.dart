@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'base_settings_page.dart';
+import '../settings_kit.dart';
 import '../../../core/theme.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../providers/app_locale_provider.dart';
@@ -17,115 +18,219 @@ class PlaybackSettingsPage extends ConsumerWidget {
     BoxFit.fitHeight,
   ];
 
+  static const _audioLanguages = <String>['auto', 'ar', 'en', 'ku'];
+
+  /// Subtitle text colours offered in the picker.
+  static const _subtitleColors = <int>[0xFFFFFFFF, 0xFFFFFF00, 0xFF00FFFF];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final uiLocale = ref.watch(appLocaleProvider);
     final s = AppStrings(uiLocale);
     final uiSettings = ref.watch(appUiSettingsProvider).asData?.value ?? const AppSettingsData();
+    final accent = AppTheme.accentColor(uiSettings.gradientPreset);
+    final reduceMotion = uiSettings.reduceMotion;
+
+    void apply(AppSettingsData next) {
+      ref.read(appUiSettingsProvider.notifier).apply(next);
+    }
 
     return BaseSettingsPage(
       title: s.sectionPlayback,
+      subtitle: s.sectionPlaybackSub,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(
+          SettingsStyle.pagePadding,
+          16,
+          SettingsStyle.pagePadding,
+          32,
+        ),
         children: [
-          glassCard(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: Text(s.keepScreenOnTitle, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.keepScreenOnSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.keepScreenOnWhilePlaying,
-                  activeTrackColor: AppTheme.accentColor(uiSettings.gradientPreset).withValues(alpha: 0.45),
-                  activeThumbColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(keepScreenOnWhilePlaying: v)),
-                ),
-                const Divider(color: Colors.white12, height: 1),
-                SwitchListTile(
-                  title: Text(s.autoHideTitle, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.autoHideSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.autoHidePlayerControls,
-                  activeTrackColor: AppTheme.accentColor(uiSettings.gradientPreset).withValues(alpha: 0.45),
-                  activeThumbColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(autoHidePlayerControls: v)),
-                ),
-                const Divider(color: Colors.white12, height: 1),
-                SwitchListTile(
-                  title: Text(s.clockTitle, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.clockSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.showOnScreenClock,
-                  activeTrackColor: AppTheme.accentColor(uiSettings.gradientPreset).withValues(alpha: 0.45),
-                  activeThumbColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(showOnScreenClock: v)),
-                ),
-              ],
+          // ── Player behaviour ────────────────────────────────────────────
+          SettingsEntrance(
+            index: 0,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: s.settingsGroupPlayer, accent: accent),
+          ),
+          SettingsEntrance(
+            index: 1,
+            reduceMotion: reduceMotion,
+            child: SettingsCard(
+              accent: accent,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  SettingsSwitchTile(
+                    title: s.keepScreenOnTitle,
+                    subtitle: s.keepScreenOnSub,
+                    value: uiSettings.keepScreenOnWhilePlaying,
+                    accent: accent,
+                    icon: Icons.lightbulb_outline_rounded,
+                    iconColor: const Color(0xFFFFD60A),
+                    onChanged: (v) => apply(uiSettings.copyWith(keepScreenOnWhilePlaying: v)),
+                  ),
+                  const SettingsRowDivider(indent: 14),
+                  SettingsSwitchTile(
+                    title: s.autoHideTitle,
+                    subtitle: s.autoHideSub,
+                    value: uiSettings.autoHidePlayerControls,
+                    accent: accent,
+                    icon: Icons.visibility_off_outlined,
+                    iconColor: const Color(0xFFBF5AF2),
+                    onChanged: (v) => apply(uiSettings.copyWith(autoHidePlayerControls: v)),
+                  ),
+                  const SettingsRowDivider(indent: 14),
+                  SettingsSwitchTile(
+                    title: s.clockTitle,
+                    subtitle: s.clockSub,
+                    value: uiSettings.showOnScreenClock,
+                    accent: accent,
+                    icon: Icons.schedule_rounded,
+                    iconColor: const Color(0xFF0A84FF),
+                    onChanged: (v) => apply(uiSettings.copyWith(showOnScreenClock: v)),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 24),
-          Text(
-            s.sectionSubtitles,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppTheme.accentColor(uiSettings.gradientPreset),
-                  fontWeight: FontWeight.bold,
-                ),
+          const SizedBox(height: SettingsStyle.sectionGap),
+
+          // ── Subtitles ───────────────────────────────────────────────────
+          SettingsEntrance(
+            index: 2,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: s.sectionSubtitles, accent: accent),
           ),
-          const SizedBox(height: 8),
-          Text(s.subtitleCaption, style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 13)),
-          const SizedBox(height: 12),
-          glassCard(
-            child: Padding(
-              padding: const EdgeInsets.all(16.0),
+          SettingsEntrance(
+            index: 3,
+            reduceMotion: reduceMotion,
+            child: SettingsCard(
+              accent: accent,
+              padding: const EdgeInsets.only(top: 4, bottom: 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(s.subtitleFontSize, style: const TextStyle(color: Colors.white)),
-                  Slider(
+                  SettingsSliderTile(
+                    label: s.subtitleFontSize,
                     value: uiSettings.subtitleFontSize,
                     min: 10,
                     max: 40,
-                    activeColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                    onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(subtitleFontSize: v)),
+                    accent: accent,
+                    valueLabel: '${uiSettings.subtitleFontSize.round()} pt',
+                    onChanged: (v) => apply(uiSettings.copyWith(subtitleFontSize: v)),
                   ),
-                  const SizedBox(height: 16),
-                  Text(s.subtitleColor, style: const TextStyle(color: Colors.white)),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _colorCircle(0xFFFFFFFF, uiSettings.subtitleColor, uiSettings, ref), // White
-                      _colorCircle(0xFFFFFF00, uiSettings.subtitleColor, uiSettings, ref), // Yellow
-                      _colorCircle(0xFF00FFFF, uiSettings.subtitleColor, uiSettings, ref), // Cyan
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(s.subtitleBgOpacity, style: const TextStyle(color: Colors.white)),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                    children: [
-                      _bgCircle(0x00000000, uiSettings.subtitleBgColor, s.subtitleBgOff, uiSettings, ref), // Transparent
-                      _bgCircle(0x73000000, uiSettings.subtitleBgColor, s.subtitleBgSemi, uiSettings, ref), // Semi
-                      _bgCircle(0xFF000000, uiSettings.subtitleBgColor, s.subtitleBgSolid, uiSettings, ref), // Solid
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    decoration: BoxDecoration(
-                      color: Colors.black45,
-                      borderRadius: BorderRadius.circular(12),
+                  const SettingsRowDivider(indent: 14),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.subtitleColor,
+                          style: const TextStyle(
+                            color: SettingsStyle.title,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            for (final value in _subtitleColors) ...[
+                              _ColorDot(
+                                color: Color(value),
+                                selected: uiSettings.subtitleColor == value,
+                                accent: accent,
+                                onTap: () => apply(uiSettings.copyWith(subtitleColor: value)),
+                              ),
+                              if (value != _subtitleColors.last) const SizedBox(width: 14),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                        color: Color(uiSettings.subtitleBgColor),
-                        child: Text(
-                          s.subtitleSample,
-                          style: TextStyle(
-                            color: Color(uiSettings.subtitleColor),
-                            fontSize: uiSettings.subtitleFontSize,
-                            fontWeight: FontWeight.bold,
-                            shadows: const [Shadow(color: Colors.black87, blurRadius: 4)],
+                  ),
+                  const SizedBox(height: 18),
+                  const SettingsRowDivider(indent: 14),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          s.subtitleBgOpacity,
+                          style: const TextStyle(
+                            color: SettingsStyle.title,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            _BgChoice(
+                              color: const Color(0x00000000),
+                              label: s.subtitleBgOff,
+                              selected: uiSettings.subtitleBgColor == 0x00000000,
+                              accent: accent,
+                              onTap: () => apply(uiSettings.copyWith(subtitleBgColor: 0x00000000)),
+                            ),
+                            const SizedBox(width: 12),
+                            _BgChoice(
+                              color: const Color(0x73000000),
+                              label: s.subtitleBgSemi,
+                              selected: uiSettings.subtitleBgColor == 0x73000000,
+                              accent: accent,
+                              onTap: () => apply(uiSettings.copyWith(subtitleBgColor: 0x73000000)),
+                            ),
+                            const SizedBox(width: 12),
+                            _BgChoice(
+                              color: const Color(0xFF000000),
+                              label: s.subtitleBgSolid,
+                              selected: uiSettings.subtitleBgColor == 0xFF000000,
+                              accent: accent,
+                              onTap: () => apply(uiSettings.copyWith(subtitleBgColor: 0xFF000000)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  // Live preview of the chosen look.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 12),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        color: Colors.black.withValues(alpha: 0.45),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0x1AFFFFFF), Color(0x00000000)],
+                        ),
+                      ),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Color(uiSettings.subtitleBgColor),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            s.subtitleSample,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Color(uiSettings.subtitleColor),
+                              fontSize: uiSettings.subtitleFontSize,
+                              fontWeight: FontWeight.w700,
+                              shadows: const [Shadow(color: Colors.black87, blurRadius: 4)],
+                            ),
                           ),
                         ),
                       ),
@@ -135,207 +240,232 @@ class PlaybackSettingsPage extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          Text(
-            s.sectionVideo,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppTheme.accentColor(uiSettings.gradientPreset),
-                  fontWeight: FontWeight.bold,
-                ),
+          const SizedBox(height: SettingsStyle.sectionGap),
+
+          // ── Video ───────────────────────────────────────────────────────
+          SettingsEntrance(
+            index: 4,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: s.sectionVideo, accent: accent),
           ),
-          const SizedBox(height: 12),
-          glassCard(
-            child: Column(
-              children: [
-                for (final fit in _fitChoices)
-                  RadioListTile<BoxFit>(
-                    value: fit,
-                    groupValue: uiSettings.videoFit,
-                    activeColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                    title: Text(s.fitLabel(fit), style: const TextStyle(color: Colors.white)),
-                    onChanged: (v) {
-                      if (v != null) ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(videoFit: v));
-                    },
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            s.sectionPlaybackNetwork,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppTheme.accentColor(uiSettings.gradientPreset),
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 12),
-          glassCard(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: Text(s.hardwareAccel, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.hardwareAccelSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.hardwareAcceleration,
-                  activeTrackColor: AppTheme.accentColor(uiSettings.gradientPreset).withValues(alpha: 0.45),
-                  activeThumbColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(hardwareAcceleration: v)),
-                ),
-                const Divider(color: Colors.white12, height: 1),
-                SwitchListTile(
-                  title: Text(s.dataSaver, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.dataSaverSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.dataSaverMode,
-                  activeTrackColor: AppTheme.accentColor(uiSettings.gradientPreset).withValues(alpha: 0.45),
-                  activeThumbColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(dataSaverMode: v)),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            s.bufferTitle,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppTheme.accentColor(uiSettings.gradientPreset),
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(s.bufferSub, style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 13)),
-          const SizedBox(height: 12),
-          glassCard(
-            child: Column(
-              children: [
-                for (final level in BufferLevel.values) ...[
-                  RadioListTile<BufferLevel>(
-                    value: level,
-                    groupValue: uiSettings.bufferLevel,
-                    activeColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                    title: Text(_bufferLabel(s, level), style: const TextStyle(color: Colors.white)),
-                    subtitle: Text(_bufferDescription(level), style: const TextStyle(color: Colors.white54, fontSize: 12)),
-                    onChanged: (v) {
-                      if (v != null) {
-                        ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(bufferLevel: v));
-                      }
-                    },
-                  ),
-                  if (level != BufferLevel.values.last) const Divider(color: Colors.white12, height: 1),
-                ],
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.info_outline_rounded, size: 16, color: Colors.white38),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          s.bufferNote,
-                          style: const TextStyle(color: Colors.white38, fontSize: 12),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            s.infoCardTitle,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppTheme.accentColor(uiSettings.gradientPreset),
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 12),
-          glassCard(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+          SettingsEntrance(
+            index: 5,
+            reduceMotion: reduceMotion,
+            child: SettingsCard(
+              accent: accent,
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(s.infoCardTitle, style: const TextStyle(color: Colors.white)),
-                      ),
-                      Text(
-                        s.infoCardSeconds(uiSettings.infoCardSeconds),
-                        style: TextStyle(
-                          color: AppTheme.accentColor(uiSettings.gradientPreset),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    s.videoFitCaption,
+                    style: const TextStyle(
+                      color: SettingsStyle.caption,
+                      fontSize: 12.5,
+                      height: 1.35,
+                    ),
                   ),
-                  Slider(
-                    value: uiSettings.infoCardSeconds.toDouble(),
-                    min: 1,
-                    max: 30,
-                    divisions: 29,
-                    label: '${uiSettings.infoCardSeconds}s',
-                    activeColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                    onChanged: (v) => ref
-                        .read(appUiSettingsProvider.notifier)
-                        .apply(uiSettings.copyWith(infoCardSeconds: v.round())),
+                  const SizedBox(height: 14),
+                  SettingsChipGroup<BoxFit>(
+                    options: _fitChoices,
+                    value: uiSettings.videoFit,
+                    accent: accent,
+                    labelOf: s.fitLabel,
+                    onSelected: (fit) => apply(uiSettings.copyWith(videoFit: fit)),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 24),
-          Text(
-            s.audioLangTitle,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: AppTheme.accentColor(uiSettings.gradientPreset),
-                  fontWeight: FontWeight.bold,
-                ),
+          const SizedBox(height: SettingsStyle.sectionGap),
+
+          // ── Network ─────────────────────────────────────────────────────
+          SettingsEntrance(
+            index: 6,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: s.sectionPlaybackNetwork, accent: accent),
           ),
-          const SizedBox(height: 4),
-          Text(s.audioLangSub, style: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 13)),
-          const SizedBox(height: 12),
-          glassCard(
-            child: Column(
-              children: [
-                for (final lang in const ['auto', 'ar', 'en', 'ku']) ...[
-                  RadioListTile<String>(
-                    value: lang,
-                    groupValue: uiSettings.audioLanguage,
-                    activeColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                    title: Text(_audioLangLabel(s, lang), style: const TextStyle(color: Colors.white)),
-                    onChanged: (v) {
-                      if (v != null) {
-                        ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(audioLanguage: v));
-                      }
-                    },
+          SettingsEntrance(
+            index: 7,
+            reduceMotion: reduceMotion,
+            child: SettingsCard(
+              accent: accent,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  SettingsSwitchTile(
+                    title: s.hardwareAccel,
+                    subtitle: s.hardwareAccelSub,
+                    value: uiSettings.hardwareAcceleration,
+                    accent: accent,
+                    icon: Icons.memory_rounded,
+                    iconColor: const Color(0xFF30D158),
+                    onChanged: (v) => apply(uiSettings.copyWith(hardwareAcceleration: v)),
                   ),
-                  if (lang != 'ku') const Divider(color: Colors.white12, height: 1),
+                  const SettingsRowDivider(indent: 14),
+                  SettingsSwitchTile(
+                    title: s.dataSaver,
+                    subtitle: s.dataSaverSub,
+                    value: uiSettings.dataSaverMode,
+                    accent: accent,
+                    icon: Icons.data_saver_on_rounded,
+                    iconColor: const Color(0xFF64D2FF),
+                    onChanged: (v) => apply(uiSettings.copyWith(dataSaverMode: v)),
+                  ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: SettingsStyle.sectionGap),
+
+          // ── Buffer ──────────────────────────────────────────────────────
+          SettingsEntrance(
+            index: 8,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: s.bufferTitle, accent: accent),
+          ),
+          SettingsEntrance(
+            index: 9,
+            reduceMotion: reduceMotion,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 10),
+                  child: Text(
+                    s.bufferSub,
+                    style: const TextStyle(
+                      color: SettingsStyle.caption,
+                      fontSize: 12.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+                SettingsCard(
+                  accent: accent,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      for (final level in BufferLevel.values) ...[
+                        SettingsChoiceTile(
+                          title: _bufferLabel(s, level),
+                          subtitle: _bufferDescription(level),
+                          selected: uiSettings.bufferLevel == level,
+                          accent: accent,
+                          onTap: () => apply(uiSettings.copyWith(bufferLevel: level)),
+                        ),
+                        if (level != BufferLevel.values.last) const SettingsRowDivider(indent: 14),
+                      ],
+                      SettingsNote(text: s.bufferNote),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
-          glassCard(
+          const SizedBox(height: SettingsStyle.sectionGap),
+
+          // ── Info card ───────────────────────────────────────────────────
+          SettingsEntrance(
+            index: 10,
+            reduceMotion: reduceMotion,
+            child: SettingsCard(
+              accent: accent,
+              padding: const EdgeInsets.only(top: 4, bottom: 8),
+              child: SettingsSliderTile(
+                label: s.infoCardTitle,
+                value: uiSettings.infoCardSeconds.toDouble(),
+                min: 1,
+                max: 30,
+                divisions: 29,
+                accent: accent,
+                valueLabel: s.infoCardSeconds(uiSettings.infoCardSeconds),
+                onChanged: (v) => apply(uiSettings.copyWith(infoCardSeconds: v.round())),
+              ),
+            ),
+          ),
+          const SizedBox(height: SettingsStyle.sectionGap),
+
+          // ── Audio language ──────────────────────────────────────────────
+          SettingsEntrance(
+            index: 11,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: s.audioLangTitle, accent: accent),
+          ),
+          SettingsEntrance(
+            index: 12,
+            reduceMotion: reduceMotion,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SwitchListTile(
-                  title: Text(s.stillWatchingTitle, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.stillWatchingSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.stillWatching,
-                  activeTrackColor: AppTheme.accentColor(uiSettings.gradientPreset).withValues(alpha: 0.45),
-                  activeThumbColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(stillWatching: v)),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, bottom: 10),
+                  child: Text(
+                    s.audioLangSub,
+                    style: const TextStyle(
+                      color: SettingsStyle.caption,
+                      fontSize: 12.5,
+                      height: 1.35,
+                    ),
+                  ),
                 ),
-                const Divider(color: Colors.white12, height: 1),
-                SwitchListTile(
-                  title: Text(s.resumeLastChannelTitle, style: const TextStyle(color: Colors.white)),
-                  subtitle: Text(s.resumeLastChannelSub, style: const TextStyle(color: Colors.white70)),
-                  value: uiSettings.resumeLastChannel,
-                  activeTrackColor: AppTheme.accentColor(uiSettings.gradientPreset).withValues(alpha: 0.45),
-                  activeThumbColor: AppTheme.accentColor(uiSettings.gradientPreset),
-                  onChanged: (v) => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(resumeLastChannel: v)),
+                SettingsCard(
+                  accent: accent,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: [
+                      for (final lang in _audioLanguages) ...[
+                        SettingsChoiceTile(
+                          title: _audioLangLabel(s, lang),
+                          selected: uiSettings.audioLanguage == lang,
+                          accent: accent,
+                          onTap: () => apply(uiSettings.copyWith(audioLanguage: lang)),
+                        ),
+                        if (lang != _audioLanguages.last) const SettingsRowDivider(indent: 14),
+                      ],
+                    ],
+                  ),
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: SettingsStyle.sectionGap),
+
+          // ── Watching habits ─────────────────────────────────────────────
+          SettingsEntrance(
+            index: 13,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: s.settingsGroupWatching, accent: accent),
+          ),
+          SettingsEntrance(
+            index: 14,
+            reduceMotion: reduceMotion,
+            child: SettingsCard(
+              accent: accent,
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  SettingsSwitchTile(
+                    title: s.stillWatchingTitle,
+                    subtitle: s.stillWatchingSub,
+                    value: uiSettings.stillWatching,
+                    accent: accent,
+                    icon: Icons.visibility_rounded,
+                    iconColor: const Color(0xFFFF9F0A),
+                    onChanged: (v) => apply(uiSettings.copyWith(stillWatching: v)),
+                  ),
+                  const SettingsRowDivider(indent: 14),
+                  SettingsSwitchTile(
+                    title: s.resumeLastChannelTitle,
+                    subtitle: s.resumeLastChannelSub,
+                    value: uiSettings.resumeLastChannel,
+                    accent: accent,
+                    icon: Icons.history_rounded,
+                    iconColor: const Color(0xFFBF5AF2),
+                    onChanged: (v) => apply(uiSettings.copyWith(resumeLastChannel: v)),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -367,42 +497,117 @@ class PlaybackSettingsPage extends ConsumerWidget {
       _ => s.audioLangAuto,
     };
   }
+}
 
-  Widget _colorCircle(int colorValue, int activeColor, AppSettingsData uiSettings, WidgetRef ref) {
-    final active = activeColor == colorValue;
+/// Round colour swatch used for the subtitle text colour.
+class _ColorDot extends StatelessWidget {
+  const _ColorDot({
+    required this.color,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final Color color;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(subtitleColor: colorValue)),
-      child: Container(
-        width: 40,
-        height: 40,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        width: 42,
+        height: 42,
         decoration: BoxDecoration(
-          color: Color(colorValue),
           shape: BoxShape.circle,
-          border: Border.all(color: active ? AppTheme.accentColor(uiSettings.gradientPreset) : Colors.white24, width: active ? 3 : 1),
-          boxShadow: active ? [BoxShadow(color: AppTheme.accentColor(uiSettings.gradientPreset).withValues(alpha: 0.5), blurRadius: 8)] : [],
+          color: color,
+          border: Border.all(
+            color: selected ? accent : Colors.white.withValues(alpha: 0.18),
+            width: selected ? 3 : 1,
+          ),
+          boxShadow: [
+            if (selected)
+              BoxShadow(
+                color: accent.withValues(alpha: 0.45),
+                blurRadius: 14,
+                spreadRadius: -3,
+              ),
+          ],
         ),
+        child: selected
+            ? Icon(
+                Icons.check_rounded,
+                size: 20,
+                color: color.computeLuminance() > 0.6 ? Colors.black87 : Colors.white,
+              )
+            : null,
       ),
     );
   }
+}
 
-  Widget _bgCircle(int colorValue, int activeColor, String label, AppSettingsData uiSettings, WidgetRef ref) {
-    final active = activeColor == colorValue;
-    return GestureDetector(
-      onTap: () => ref.read(appUiSettingsProvider.notifier).apply(uiSettings.copyWith(subtitleBgColor: colorValue)),
-      child: Column(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: Color(colorValue),
-              shape: BoxShape.circle,
-              border: Border.all(color: active ? AppTheme.accentColor(uiSettings.gradientPreset) : Colors.white24, width: active ? 3 : 1),
+/// Background-opacity option with its label underneath.
+class _BgChoice extends StatelessWidget {
+  const _BgChoice({
+    required this.color,
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final Color color;
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              height: 44,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                color: color,
+                border: Border.all(
+                  color: selected ? accent : Colors.white.withValues(alpha: 0.18),
+                  width: selected ? 2 : 1,
+                ),
+                boxShadow: [
+                  if (selected)
+                    BoxShadow(
+                      color: accent.withValues(alpha: 0.32),
+                      blurRadius: 14,
+                      spreadRadius: -4,
+                    ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(label, style: TextStyle(fontSize: 12, color: active ? Colors.white : Colors.white54)),
-        ],
+            const SizedBox(height: 7),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                color: selected ? Colors.white : SettingsStyle.caption,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

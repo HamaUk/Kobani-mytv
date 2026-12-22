@@ -164,6 +164,13 @@ class AppStrings {
     return 'Language';
   }
 
+  String get sectionLanguageSub {
+    if (isArabic) return 'لغة واجهة التطبيق';
+    if (isKurmanji) return 'Zimanê navrûya sepanê';
+    if (isSorani) return 'زمانی ڕووکاری ئەپەکە';
+    return 'App interface language';
+  }
+
   String get sectionAccount {
     if (isArabic) return 'الحساب';
     if (isKurmanji) return 'Hesab';
@@ -1258,6 +1265,66 @@ class AppStrings {
     if (isKurmanji) return 'Reng û anîmasyonan';
     if (isSorani) return 'شێوازەکان، ڕەنگەکان و جوڵەکان';
     return 'Themes, gradients, and animations';
+  }
+
+  // ── Settings screen chrome ───────────────────────────────────────────────
+
+  /// Group label above the appearance / language entries.
+  String get settingsGroupPersonalization {
+    if (isArabic) return 'التخصيص';
+    if (isKurmanji) return 'Taybetkirin';
+    if (isSorani) return 'تایبەتمەندکردن';
+    return 'Personalization';
+  }
+
+  /// Group label above the playback and diagnostics entries.
+  String get settingsGroupPlayback {
+    if (isArabic) return 'التشغيل والجهاز';
+    if (isKurmanji) return 'Lêdan û Amûr';
+    if (isSorani) return 'پەخش و ئامێر';
+    return 'Playback & Device';
+  }
+
+  String get settingsHeroTagline {
+    if (isArabic) return 'خصّص طريقة ظهور BRUSK 4K وتشغيله';
+    if (isKurmanji) return 'BRUSK 4K li gorî xwe biguherîne';
+    if (isSorani) return 'BRUSK 4K بە دڵی خۆت ڕێک بخە';
+    return 'Tune how BRUSK 4K looks and plays';
+  }
+
+  String get settingsGroupPlayer {
+    if (isArabic) return 'سلوك المشغّل';
+    if (isKurmanji) return 'Rewişta Lêder';
+    if (isSorani) return 'ڕەوشتی پەخشکەر';
+    return 'Player behaviour';
+  }
+
+  String get settingsGroupWatching {
+    if (isArabic) return 'عادات المشاهدة';
+    if (isKurmanji) return 'Adetên temaşekirinê';
+    if (isSorani) return 'خووەکانی سەیرکردن';
+    return 'Watching habits';
+  }
+
+  String get settingsGroupBehaviour {
+    if (isArabic) return 'العرض والسلوك';
+    if (isKurmanji) return 'Nîşandan û rewişt';
+    if (isSorani) return 'پیشاندان و ڕەوشت';
+    return 'Display & behaviour';
+  }
+
+  String get settingsStatTheme {
+    if (isArabic) return 'المظهر';
+    if (isKurmanji) return 'Reng';
+    if (isSorani) return 'ڕەنگ';
+    return 'Theme';
+  }
+
+  String get settingsStatLanguage {
+    if (isArabic) return 'اللغة';
+    if (isKurmanji) return 'Ziman';
+    if (isSorani) return 'زمان';
+    return 'Language';
   }
 
   String get sectionPlaybackSub {

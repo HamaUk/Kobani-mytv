@@ -1,66 +1,20 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../core/theme.dart';
 import '../../l10n/app_strings.dart';
 import '../../providers/app_locale_provider.dart';
 import '../../providers/ui_settings_provider.dart';
+import '../../widgets/kobani_wordmark.dart';
+import 'settings_kit.dart';
 
 import 'pages/theme_settings_page.dart';
 import 'pages/manual_sort_settings_page.dart';
 import 'pages/language_settings_page.dart';
 import 'pages/playback_settings_page.dart';
-import 'pages/storage_settings_page.dart';
 import 'pages/diagnostic_settings_page.dart';
-import 'pages/about_settings_page.dart';
-
-class CustomSettingsItem extends StatelessWidget {
-  final VoidCallback onTap;
-  final String iconAsset;
-  final Color iconBgColor;
-  final String title;
-  final String subtitle;
-  final Color titleColor;
-
-  const CustomSettingsItem({
-    super.key,
-    required this.onTap,
-    required this.iconAsset,
-    required this.iconBgColor,
-    required this.title,
-    required this.subtitle,
-    this.titleColor = Colors.white,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        focusColor: Colors.white.withValues(alpha: 0.15),
-        hoverColor: Colors.white.withValues(alpha: 0.1),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(color: iconBgColor, borderRadius: BorderRadius.circular(12)),
-          child: Image.asset(iconAsset, width: 22, height: 22, color: Colors.white),
-        ),
-        title: Text(title, style: TextStyle(color: titleColor, fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle, style: const TextStyle(color: Colors.white54, fontSize: 12)),
-        trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      ),
-    );
-  }
-}
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -70,6 +24,8 @@ class SettingsScreen extends ConsumerWidget {
     final uiLocale = ref.watch(appLocaleProvider);
     final s = AppStrings(uiLocale);
     final uiSettings = ref.watch(appUiSettingsProvider).asData?.value ?? const AppSettingsData();
+    final accent = AppTheme.accentColor(uiSettings.gradientPreset);
+    final reduceMotion = uiSettings.reduceMotion;
 
     return Scaffold(
       backgroundColor: AppTheme.backgroundBlack,
@@ -78,14 +34,38 @@ class SettingsScreen extends ConsumerWidget {
         preferredSize: const Size.fromHeight(64),
         child: ClipRRect(
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
             child: AppBar(
-              backgroundColor: Colors.black.withValues(alpha: 0.5),
+              backgroundColor: Colors.black.withValues(alpha: 0.55),
+              surfaceTintColor: Colors.transparent,
               elevation: 0,
-              title: Text(s.settingsTitle, style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2, color: Colors.white)),
-              leading: IconButton(
-                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                onPressed: () => Navigator.maybePop(context),
+              titleSpacing: 0,
+              leading: _GlassBackButton(accent: accent),
+              title: Text(
+                s.settingsTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 17,
+                  letterSpacing: 0.4,
+                  color: Colors.white,
+                ),
+              ),
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(1),
+                child: Container(
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        accent.withValues(alpha: 0.45),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -96,102 +76,359 @@ class SettingsScreen extends ConsumerWidget {
         decoration: BoxDecoration(
           gradient: AppTheme.settingsBackdropGradient(uiSettings.gradientPreset),
         ),
-        child: SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            children: [
-              Container(
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(15),
+        child: Stack(
+          children: [
+            // Two soft blooms behind the content give the page depth without
+            // competing with the cards.
+            Positioned(
+              top: -120,
+              right: -100,
+              child: SettingsGlow(color: accent, size: 340, strength: 0.14),
+            ),
+            Positioned(
+              bottom: -160,
+              left: -120,
+              child: SettingsGlow(color: accent, size: 360, strength: 0.08),
+            ),
+            SafeArea(
+              bottom: false,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  SettingsStyle.pagePadding,
+                  14,
+                  SettingsStyle.pagePadding,
+                  32,
                 ),
-                child: Column(
-                  children: [
-                    CustomSettingsItem(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ThemeSettingsPage())),
-                      iconAsset: 'assets/images/flixy/ic_mask.png',
-                      iconBgColor: Colors.purpleAccent,
-                      title: s.sectionInterface,
-                      subtitle: s.sectionInterfaceSub,
+                children: [
+                  SettingsEntrance(
+                    index: 0,
+                    reduceMotion: reduceMotion,
+                    child: _SettingsHero(
+                      s: s,
+                      accent: accent,
+                      uiLocale: uiLocale,
+                      uiSettings: uiSettings,
                     ),
-                    CustomSettingsItem(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ManualSortSettingsPage())),
-                      iconAsset: 'assets/images/flixy/ic_menu.png',
-                      iconBgColor: Colors.deepOrangeAccent,
-                      title: s.manualSortTitle,
-                      subtitle: s.manualSortSub,
-                    ),
-                    
-                    CustomSettingsItem(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LanguageSettingsPage())),
-                      iconAsset: 'assets/images/flixy/ic_languages.png',
-                      iconBgColor: Colors.blueAccent,
-                      title: s.sectionLanguage,
-                      subtitle: uiLocale.languageCode.toUpperCase(),
-                    ),
-                  ],
-                ),
-              ),
+                  ),
+                  const SizedBox(height: SettingsStyle.sectionGap),
 
-              Container(
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Column(
-                  children: [
-                    CustomSettingsItem(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaybackSettingsPage())),
-                      iconAsset: 'assets/images/flixy/ic_play.png',
-                      iconBgColor: Colors.orangeAccent,
-                      title: s.sectionPlayback,
-                      subtitle: s.sectionPlaybackSub,
+                  // ── Personalization ──────────────────────────────────────
+                  SettingsEntrance(
+                    index: 1,
+                    reduceMotion: reduceMotion,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SettingsSectionHeader(
+                          label: s.settingsGroupPersonalization,
+                          accent: accent,
+                        ),
+                        SettingsCard(
+                          accent: accent,
+                          child: Column(
+                            children: [
+                              SettingsNavTile(
+                                title: s.sectionInterface,
+                                subtitle: s.sectionInterfaceSub,
+                                icon: Icons.palette_rounded,
+                                iconColor: const Color(0xFFBF5AF2),
+                                accent: accent,
+                                badge: gradientPresetLabel(uiSettings.gradientPreset, s),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const ThemeSettingsPage()),
+                                ),
+                              ),
+                              const SettingsRowDivider(),
+                              SettingsNavTile(
+                                title: s.manualSortTitle,
+                                subtitle: s.manualSortSub,
+                                icon: Icons.reorder_rounded,
+                                iconColor: const Color(0xFFFF9F0A),
+                                accent: accent,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const ManualSortSettingsPage()),
+                                ),
+                              ),
+                              const SettingsRowDivider(),
+                              SettingsNavTile(
+                                title: s.sectionLanguage,
+                                subtitle: s.sectionLanguageSub,
+                                icon: Icons.translate_rounded,
+                                iconColor: const Color(0xFF0A84FF),
+                                accent: accent,
+                                badge: _languageTag(uiLocale),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const LanguageSettingsPage()),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    CustomSettingsItem(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StorageSettingsPage())),
-                      iconAsset: 'assets/images/flixy/ic_download_box.png',
-                      iconBgColor: Colors.teal,
-                      title: s.sectionStorage,
-                      subtitle: s.sectionStorageSub,
-                    ),
-                    CustomSettingsItem(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DiagnosticSettingsPage())),
-                      iconAsset: 'assets/images/flixy/ic_search.png',
-                      iconBgColor: Colors.indigoAccent,
-                      title: s.sectionDiagnostics,
-                      subtitle: s.sectionDiagnosticsSub,
-                    ),
-                  ],
-                ),
-              ),
+                  ),
+                  const SizedBox(height: SettingsStyle.sectionGap),
 
-              Container(
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Column(
-                  children: [
-                    CustomSettingsItem(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutSettingsPage())),
-                      iconAsset: 'assets/images/flixy/ic_email.png',
-                      iconBgColor: Colors.green,
-                      title: s.sectionSupport,
-                      subtitle: s.sectionSupportSub,
+                  // ── Playback & Device ────────────────────────────────────
+                  SettingsEntrance(
+                    index: 2,
+                    reduceMotion: reduceMotion,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SettingsSectionHeader(
+                          label: s.settingsGroupPlayback,
+                          accent: accent,
+                        ),
+                        SettingsCard(
+                          accent: accent,
+                          child: Column(
+                            children: [
+                              SettingsNavTile(
+                                title: s.sectionPlayback,
+                                subtitle: s.sectionPlaybackSub,
+                                icon: Icons.play_circle_outline_rounded,
+                                iconColor: const Color(0xFFFF6B00),
+                                accent: accent,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const PlaybackSettingsPage()),
+                                ),
+                              ),
+                              const SettingsRowDivider(),
+                              SettingsNavTile(
+                                title: s.sectionDiagnostics,
+                                subtitle: s.sectionDiagnosticsSub,
+                                icon: Icons.monitor_heart_rounded,
+                                iconColor: const Color(0xFF5E5CE6),
+                                accent: accent,
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const DiagnosticSettingsPage()),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    // NOTE: the "Log out" entry was removed together with the
-                    // access-code gate. There is no account and no login screen
-                    // any more — the catalogue is bundled inside the APK — so the
-                    // button had nothing to sign out of.
+                  ),
+                  const SizedBox(height: SettingsStyle.sectionGap),
+                  SettingsEntrance(
+                    index: 3,
+                    reduceMotion: reduceMotion,
+                    child: _SettingsFooter(s: s, accent: accent),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _languageTag(Locale locale) {
+    return switch (locale.languageCode) {
+      'ar' => 'AR',
+      'kmr' => 'KMR',
+      'ckb' => 'CKB',
+      'en' => 'EN',
+      _ => locale.languageCode.toUpperCase(),
+    };
+  }
+}
+
+/// Brand + live summary card at the top of the settings screen.
+class _SettingsHero extends StatelessWidget {
+  const _SettingsHero({
+    required this.s,
+    required this.accent,
+    required this.uiLocale,
+    required this.uiSettings,
+  });
+
+  final AppStrings s;
+  final Color accent;
+  final Locale uiLocale;
+  final AppSettingsData uiSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    return SettingsCard(
+      accent: accent,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: KobaniWordmark(height: 26),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            s.settingsHeroTagline,
+            style: const TextStyle(
+              color: SettingsStyle.subtitle,
+              fontSize: 12.5,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 16),
+          // A tinted strip of the current choices — the same values the
+          // cards below edit, so the user sees the state at a glance.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: accent.withValues(alpha: 0.16)),
+            ),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 8,
+              children: [
+                SettingsStat(
+                  label: s.settingsStatTheme,
+                  value: gradientPresetLabel(uiSettings.gradientPreset, s),
+                  accent: accent,
+                  icon: Icons.gradient_rounded,
+                ),
+                SettingsStat(
+                  label: s.settingsStatLanguage,
+                  value: _languageName(uiLocale.languageCode),
+                  accent: accent,
+                  icon: Icons.language_rounded,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _languageName(String code) {
+    return switch (code) {
+      'ar' => s.langArabic,
+      'kmr' => s.langKurdishKurmanji,
+      'ckb' => s.langKurdishSorani,
+      _ => s.langEnglish,
+    };
+  }
+}
+
+/// Version + brand strip closing the page.
+class _SettingsFooter extends StatefulWidget {
+  const _SettingsFooter({required this.s, required this.accent});
+
+  final AppStrings s;
+  final Color accent;
+
+  @override
+  State<_SettingsFooter> createState() => _SettingsFooterState();
+}
+
+class _SettingsFooterState extends State<_SettingsFooter> {
+  // Cached so a rebuild (theme change, locale change) does not re-query the
+  // platform channel and briefly flash the strip back to empty.
+  late final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    final accent = widget.accent;
+    return FutureBuilder<PackageInfo>(
+      future: _packageInfo,
+      builder: (context, snapshot) {
+        final info = snapshot.data;
+        final version = info == null ? null : 'v${info.version}+${info.buildNumber}';
+        return Column(
+          children: [
+            Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.transparent,
+                    Colors.white.withValues(alpha: 0.10),
+                    Colors.transparent,
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
-            ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  s.appBrand,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.42),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+                if (version != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Container(
+                      width: 3,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: accent.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    version,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.32),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Circular glass back button matching the sub-pages.
+class _GlassBackButton extends StatelessWidget {
+  const _GlassBackButton({required this.accent});
+
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: accent.withValues(alpha: 0.22), width: 1),
+        ),
+        child: Material(
+          color: Colors.white.withValues(alpha: 0.06),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.maybePop(context),
+            child: const SizedBox(
+              width: 38,
+              height: 38,
+              child: Icon(Icons.arrow_back_rounded, color: Colors.white, size: 19),
+            ),
           ),
         ),
       ),

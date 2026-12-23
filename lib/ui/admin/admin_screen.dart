@@ -51,7 +51,11 @@ class _AdminScreenState extends State<AdminScreen> with SingleTickerProviderStat
 
   static const _playlistPath = 'sync/global/managedPlaylist';
   static const _groupsPath = 'sync/global/channelGroups';
-  static const _announcementPath = 'sync/global/announcement';
+  // The admin panel and the home page ticker must address the SAME node:
+  // writes go to `.../announcement` in my first pass, but the dashboard reads
+  // the fixed record `.../announcement/globalannounce1`, so the ticker never
+  // refreshed. Rtdb.announcementRecordPath is that shared record path.
+  static const _announcementPath = Rtdb.announcementRecordPath;
   static const _notifBroadcastPath = 'sync/global/notifications/broadcast';
   static const _notifHistoryPath = 'sync/global/notifications/history';
   static const _backupFileVersion = 1;

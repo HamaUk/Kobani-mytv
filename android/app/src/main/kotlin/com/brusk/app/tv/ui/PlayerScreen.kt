@@ -365,7 +365,6 @@ fun PlayerScreen(
         ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setLoadControl(loadControl)
-            .setLoadErrorHandlingPolicy(com.brusk.player.PlayerTuning.errorPolicy())
             .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
             .build()
             .apply {
@@ -553,6 +552,10 @@ fun PlayerScreen(
 
             val mediaSourceFactory = DefaultMediaSourceFactory(context)
                 .setDataSourceFactory(dynamicHttpFactory)
+                // Retry a transient load failure instead of tearing the stream
+                // down. This lives on the media source factory, not on the
+                // player builder.
+                .setLoadErrorHandlingPolicy(com.brusk.player.PlayerTuning.errorPolicy())
 
             if (customDrmSessionManager != null) {
                 mediaSourceFactory.setDrmSessionManagerProvider { customDrmSessionManager }

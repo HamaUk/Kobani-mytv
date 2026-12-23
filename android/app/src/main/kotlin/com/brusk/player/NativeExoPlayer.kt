@@ -144,16 +144,17 @@ class NativeExoPlayer(
             .setDataSourceFactory(
                 DefaultDataSource.Factory(context, httpDataSourceFactory)
             )
+            // The load error policy is a property of the media source factory,
+            // NOT of ExoPlayer.Builder — there is no setter for it there.
+            .setLoadErrorHandlingPolicy(PlayerTuning.errorPolicy())
 
-        // Buffer sizes follow the user's preference (PlayerTuning), and the
-        // load error policy retries a slow link instead of failing the stream.
+        // Buffer sizes follow the user's preference (PlayerTuning).
         val loadControl = PlayerTuning.loadControl(bufferLevel())
 
         val exo = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
-            .setLoadErrorHandlingPolicy(PlayerTuning.errorPolicy())
             .setSeekParameters(SeekParameters(3_000_000, 3_000_000)) // Fast seeks for live
             .build()
 

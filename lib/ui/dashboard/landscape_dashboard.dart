@@ -40,18 +40,51 @@ import '../../widgets/kobani_wordmark.dart';
 
 // ═════════════════════════════ THEME ═════════════════════════════
 
-const _kBg = Color(0xFF07090E);
-const _kLine = Color(0x12FFFFFF);
-const _kText = Color(0xFFF3F5F9);
-const _kMuted = Color(0xFF949DB0);
-const _kDim = Color(0xFF5C6578);
-const _kInk = Color(0xFF0B0D13);
+const _kBg = Color(0xFF06080D);
+const _kLine = Color(0x14FFFFFF);
+const _kLineSoft = Color(0x0AFFFFFF);
+const _kText = Color(0xFFF4F6FA);
+const _kMuted = Color(0xFF9AA3B5);
+const _kDim = Color(0xFF636C80);
+const _kInk = Color(0xFF0A0C12);
 const _kAmbientBlue = Color(0xFF345CBE);
+
+/// Radii scale. One ladder instead of a different number on every widget —
+/// outer surfaces are round, inner chips are tighter, and nothing in between
+/// fights the eye.
+const _rHero = 22.0;
+const _rPanel = 20.0;
+const _rCard = 16.0;
+const _rControl = 12.0;
+const _rChip = 11.0;
+
+/// Vertical rhythm. Spacing is chosen from this ladder so unrelated rows still
+/// line up with each other.
+const _g1 = 4.0;
+const _g2 = 8.0;
+const _g3 = 12.0;
 
 extension _Alpha on Color {
   /// The same colour at a new opacity (0..1).
   Color o(double opacity) => withValues(alpha: opacity.clamp(0.0, 1.0));
 }
+
+/// The surface every panel shares: a very slight top-down light fall so large
+/// areas read as one sheet instead of flat black, plus a hairline edge.
+BoxDecoration _surface({
+  double radius = _rPanel,
+  Color? line,
+  bool raised = false,
+}) =>
+    BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: line ?? _kLine),
+      gradient: _vertical(
+        raised
+            ? const [Color(0xFF161B26), Color(0xFF0D1017)]
+            : const [Color(0xFF12161F), Color(0xFF0B0E14)],
+      ),
+    );
 
 const _weights = <int, FontWeight>{
   500: FontWeight.w500,
@@ -149,6 +182,7 @@ const Map<String, List<String>> _icons = {
     'M15.3 13.5h3.4a1.8 1.8 0 0 1 1.8 1.8v3.4a1.8 1.8 0 0 1-1.8 1.8h-3.4a1.8 1.8 0 0 1-1.8-1.8v-3.4a1.8 1.8 0 0 1 1.8-1.8z',
   ],
   'play': ['*M7.5 4.8v14.4L19.5 12z'],
+  'star': ['*M12 3.6l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z'],
   'expand': ['M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'],
 };
 
@@ -358,24 +392,27 @@ class _AmbientPainter extends CustomPainter {
   bool shouldRepaint(_AmbientPainter old) => old.accent != accent;
 }
 
-/// Colour bloom behind a channel logo on its card.
+/// Colour bloom behind a channel logo on its card. [strength] lets the
+/// selected card bloom a little harder without changing its hue.
 class _PlateGlow extends CustomPainter {
-  _PlateGlow(this.tint);
+  _PlateGlow(this.tint, {this.strength = 1});
 
   final Color tint;
+  final double strength;
 
   @override
   void paint(Canvas canvas, Size size) => _paintGlow(
         canvas,
         size,
-        Offset(size.width * .5, size.height * .55),
-        size.width * .62,
-        size.height * .9,
-        [tint.o(.24), tint.o(0)],
+        Offset(size.width * .5, size.height * .52),
+        size.width * .66,
+        size.height * .92,
+        [tint.o((.24 * strength).clamp(0.0, .5)), tint.o(0)],
       );
 
   @override
-  bool shouldRepaint(_PlateGlow old) => old.tint != tint;
+  bool shouldRepaint(_PlateGlow old) =>
+      old.tint != tint || old.strength != strength;
 }
 
 /// Slow drifting colour clouds that stand in for the video feed. There is no
@@ -662,19 +699,33 @@ class _FadeUpState extends State<_FadeUp> {
 }
 
 /// A canvas 400 units tall that scales to whatever space it is given.
+///
+/// The unit is driven by height alone so every screen shows the same vertical
+/// composition, and the canvas is exactly as wide as the space allows at that
+/// scale — a tablet gets a wider canvas (and therefore more grid columns)
+/// instead of a letterboxed phone layout with empty bands at the sides.
 class _DesignCanvas extends StatelessWidget {
   const _DesignCanvas({required this.builder});
 
   final Widget Function(BuildContext context, Size size) builder;
 
+  static const double _designHeight = 400;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
         builder: (context, box) {
-          final scale = math.min(box.maxHeight / 400, box.maxWidth / 760);
+          if (box.maxHeight <= 0 || box.maxWidth <= 0) {
+            return const SizedBox.shrink();
+          }
+          final scale = box.maxHeight / _designHeight;
           if (scale <= 0) return const SizedBox.shrink();
-          final size = Size(box.maxWidth / scale, box.maxHeight / scale);
+          // Canvas width in design units, clamped below so an extremely wide,
+          // short window cannot collapse the shell into unreadable slivers.
+          final width = math.max(box.maxWidth / scale, _designHeight * 4 / 3);
+          final size = Size(width, box.maxHeight / scale);
           return FittedBox(
-            fit: BoxFit.fill,
+            fit: BoxFit.fitWidth,
+            alignment: Alignment.topCenter,
             child: SizedBox.fromSize(size: size, child: builder(context, size)),
           );
         },
@@ -1053,7 +1104,6 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                   Expanded(
                     child: _DesignCanvas(
                       builder: (context, size) => _page(
-                        size,
                         t,
                         s,
                         settings,
@@ -1075,7 +1125,6 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
   }
 
   Widget _page(
-    Size size,
     _Kit t,
     AppStrings s,
     AppSettingsData settings,
@@ -1090,23 +1139,33 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
             left: 10,
             top: 10,
             bottom: 10,
-            width: 62,
+            width: 68,
             child: _rail(t, s, accent, accent2),
           ),
+          // The header is one calm band: brand + section on the left, controls
+          // on the right. The category chips used to sit between them, which
+          // turned the top of the screen into a wall of controls; they now get
+          // a quiet row of their own underneath.
           Positioned(
-            left: 80,
-            right: 0,
-            top: 0,
-            height: 54,
+            left: 86,
+            right: 14,
+            top: 6,
+            height: 52,
             child: _topBar(t, s, settings, accent, data),
           ),
           Positioned(
-            left: 80,
-            right: 0,
-            top: 54,
+            left: 86,
+            right: 14,
+            top: 58,
+            height: 30,
+            child: _chipsRow(t, s, data, accent),
+          ),
+          Positioned(
+            left: 86,
+            right: 14,
+            top: 96,
             bottom: 0,
             child: _browse(
-              size.width,
               t,
               s,
               settings,
@@ -1122,8 +1181,15 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
 
   // ─────────── side rail ───────────
 
-  /// One rail entry. [onTap] is null for the active section, which keeps the
-  /// rail from rebuilding a list it is already showing.
+  /// Geometry shared by the rail items and the sliding active pill, so a new
+  /// item can be added without re-measuring anything by hand.
+  static const double _railItemHeight = 50;
+  static const double _railItemGap = 4;
+
+  /// One rail entry: icon over a small label. The active look is painted by
+  /// the rail behind it (one pill that slides between items) rather than by a
+  /// per-item background, which reads as a single object moving instead of two
+  /// separate boxes blinking.
   Widget _railItem(
     _Kit t, {
     required String icon,
@@ -1136,53 +1202,27 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: SizedBox(
-        height: 48,
-        child: Stack(
-          clipBehavior: Clip.none,
+        height: _railItemHeight,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Positioned(
-              left: 4,
-              top: 0,
-              width: 52,
-              height: 48,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                decoration: BoxDecoration(
-                  color: active ? accent.o(.14) : accent.o(0),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _Ico(icon, color: active ? accent : _kMuted),
-                    const SizedBox(height: 3),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: t(9, spacing: .1, color: active ? Colors.white : _kMuted),
-                      ),
-                    ),
-                  ],
+            _Ico(icon, size: 19, color: active ? accent : _kMuted),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: t(
+                  8.5,
+                  w: active ? 700 : 600,
+                  spacing: .1,
+                  color: active ? _kText : _kDim,
                 ),
               ),
             ),
-            if (active)
-              Positioned(
-                left: -2,
-                top: 14,
-                bottom: 14,
-                width: 3,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: accent,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
           ],
         ),
       ),
@@ -1190,54 +1230,83 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
   }
 
   Widget _rail(_Kit t, AppStrings s, Color accent, Color accent2) {
-    Widget section(String id, String icon, String label) => _railItem(
-          t,
-          icon: icon,
-          label: label,
-          active: _section == id,
-          accent: accent,
-          onTap: () => _openSection(id),
-        );
+    final entries = <(String, String, String Function(AppStrings))>[
+      (LandscapeDashboard.liveSection, 'tv', (a) => a.navLiveTv),
+      (LandscapeDashboard.moviesSection, 'film', (a) => a.navMovies),
+      (LandscapeDashboard.sportSection, 'trophy', (a) => a.navSport),
+      (LandscapeDashboard.favoritesSection, 'heart', (a) => a.navFavorites),
+    ];
+
+    final activeIndex = entries.indexWhere((e) => e.$1 == _section);
+    final step = _railItemHeight + _railItemGap;
 
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 9),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _kLine),
-        gradient: _vertical(const [Color(0xFF131722), Color(0xFF0C0E15)]),
-      ),
+      padding: const EdgeInsets.fromLTRB(3, 10, 3, 10),
+      decoration: _surface(radius: _rPanel),
       child: Column(
         children: [
+          // Brand chip.
           Container(
             width: 40,
             height: 40,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(_rControl + 2),
               gradient: _diagonal([accent, accent2]),
             ),
             child: Image.asset(
               'assets/images/brusk_app_icon.png',
-              height: 23,
+              height: 22,
               filterQuality: FilterQuality.medium,
               // The brand asset ships with the app, but a missing file must
               // not leave an empty chip.
-              errorBuilder: (_, __, ___) => _Ico(
-                'tv',
-                size: 20,
-                color: Colors.white,
-              ),
+              errorBuilder: (_, __, ___) => _Ico('tv', size: 19, color: Colors.white),
             ),
           ),
-          const SizedBox(height: 13),
-          section(LandscapeDashboard.liveSection, 'tv', s.navLiveTv),
-          const SizedBox(height: 4),
-          section(LandscapeDashboard.moviesSection, 'film', s.navMovies),
-          const SizedBox(height: 4),
-          section(LandscapeDashboard.sportSection, 'trophy', s.navSport),
-          const SizedBox(height: 4),
-          section(LandscapeDashboard.favoritesSection, 'heart', s.navFavorites),
+          const SizedBox(height: 14),
+          // The sliding pill lives in a Stack with the four entries; it is
+          // positioned from the active index so it glides between them.
+          SizedBox(
+            height: entries.length * step - _railItemGap,
+            child: Stack(
+              children: [
+                if (activeIndex >= 0)
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 230),
+                    curve: Curves.easeOutCubic,
+                    top: activeIndex * step,
+                    height: _railItemHeight,
+                    left: 0,
+                    right: 0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: accent.o(.15),
+                        borderRadius: BorderRadius.circular(_rCard - 2),
+                        border: Border.all(color: accent.o(.28)),
+                      ),
+                    ),
+                  ),
+                Column(
+                  children: [
+                    for (final (i, e) in entries.indexed) ...[
+                      if (i > 0) const SizedBox(height: _railItemGap),
+                      _railItem(
+                        t,
+                        icon: e.$2,
+                        label: e.$3(s),
+                        active: _section == e.$1,
+                        accent: accent,
+                        onTap: () => _openSection(e.$1),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
           const Spacer(),
+          Container(width: 24, height: 1, color: _kLineSoft),
+          const SizedBox(height: 6),
           _railItem(
             t,
             icon: 'gear',
@@ -1264,101 +1333,136 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     final clock = TimeFormat.clock(now, use12Hour: settings.clock12h);
     final date = intl.DateFormat('EEE d MMM').format(now);
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 12, 0),
-      child: Row(
-        children: [
-          const KobaniWordmark(height: 13),
-          const SizedBox(width: 12),
-          Container(width: 1, height: 20, color: Colors.white.o(.12)),
-          const SizedBox(width: 10),
-          Expanded(child: _chips(t, s, data)),
-          const SizedBox(width: 10),
-          _searchBox(t, s, accent),
-          const SizedBox(width: 8),
-          _layoutToggle(),
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 52),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(clock, style: t(14, w: 800, height: 1.15, tabular: true)),
-                Text(date, style: t(9, color: _kDim, height: 1.15)),
-              ],
-            ),
+    return Row(
+      children: [
+        const KobaniWordmark(height: 14),
+        const SizedBox(width: 12),
+        Container(width: 1, height: 18, color: Colors.white.o(.10)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            _sectionTitle(s),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t(16, w: 800, spacing: -.25),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: _g3),
+        // Controls sit in one shallow capsule so they read as a single object
+        // rather than three loose buttons.
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: Colors.white.o(.032),
+            borderRadius: BorderRadius.circular(_rChip + 3),
+            border: Border.all(color: _kLineSoft),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _searchBox(t, s, accent),
+              const SizedBox(width: 2),
+              _layoutToggle(),
+              const SizedBox(width: 2),
+              _clockChip(t, clock, date),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
-  Widget _chips(_Kit t, AppStrings s, _PageData data) {
-    if (data.chips.isEmpty) {
-      return Text(
-        _section == LandscapeDashboard.favoritesSection
-            ? s.navFavorites
-            : s.channelListTitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: t(15, w: 800),
+  String _sectionTitle(AppStrings s) => switch (_section) {
+        LandscapeDashboard.moviesSection => s.navMovies,
+        LandscapeDashboard.sportSection => s.navSport,
+        LandscapeDashboard.favoritesSection => s.navFavorites,
+        _ => s.navLiveTv,
+      };
+
+  /// Clock + date, padded to a fixed width so the control capsule does not
+  /// jitter as the digits change.
+  Widget _clockChip(_Kit t, String clock, String date) => SizedBox(
+        width: 60,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(clock, style: t(13, w: 800, height: 1.15, tabular: true)),
+            Text(date, style: t(8.5, w: 600, color: _kDim, height: 1.2)),
+          ],
+        ),
       );
-    }
+
+  /// Category chips on their own band under the header. A section with no
+  /// groups simply leaves the band empty instead of printing a title twice.
+  Widget _chipsRow(_Kit t, AppStrings s, _PageData data, Color accent) {
+    if (data.chips.isEmpty) return const SizedBox.shrink();
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
           for (final (i, chip) in data.chips.indexed) ...[
-            if (i > 0) const SizedBox(width: 6),
-            _chip(t, chip.$1, chip.$2, data.counts[chip.$1] ?? 0),
+            if (i > 0) const SizedBox(width: _g1 + 2),
+            _chip(t, accent, chip.$1, chip.$2, data.counts[chip.$1] ?? 0),
           ],
         ],
       ),
     );
   }
 
-  Widget _chip(_Kit t, String key, String label, int count) {
+  /// A category chip. The active one is accent-tinted instead of a solid white
+  /// slab, which keeps the row quiet; its count always shows, dimmed, so the
+  /// number never pops in and out as you switch categories.
+  Widget _chip(_Kit t, Color accent, String key, String label, int count) {
     final on = _query.trim().isEmpty && (_category[_section] ?? 'all') == key;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _pickCategory(key),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 13),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: on ? _kText : Colors.white.o(.035),
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: on ? _kText : _kLine),
+          color: on ? accent.o(.16) : Colors.white.o(.03),
+          borderRadius: BorderRadius.circular(_rChip),
+          border: Border.all(color: on ? accent.o(.5) : _kLineSoft),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(label, maxLines: 1, style: t(11.5, color: on ? _kInk : _kMuted)),
-            if (on) ...[
-              const SizedBox(width: 5),
-              Text(
-                '$count',
-                style: t(9.5, w: 800, color: _kInk.o(.55), tabular: true),
+            Text(
+              label,
+              maxLines: 1,
+              style: t(11.5, w: on ? 700 : 600, color: on ? _kText : _kMuted),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '$count',
+              style: t(
+                9.5,
+                w: 800,
+                color: on ? accent.o(.9) : _kDim.o(.75),
+                tabular: true,
               ),
-            ],
+            ),
           ],
         ),
       ),
     );
   }
 
+  /// The field grows out of the capsule when opened and collapses back to a
+  /// single icon, so the header never reserves width it is not using.
   Widget _searchBox(_Kit t, AppStrings s, Color accent) => AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.ease,
-        width: _searchOpen ? 176 : 32,
-        height: 32,
+        duration: const Duration(milliseconds: 230),
+        curve: Curves.easeOut,
+        width: _searchOpen ? 172 : 28,
+        height: 28,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: Colors.white.o(.035),
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: _searchOpen ? Colors.white.o(.18) : _kLine),
+          color: _searchOpen ? Colors.white.o(.06) : Colors.white.o(0),
+          borderRadius: BorderRadius.circular(_rChip - 2),
         ),
         child: Row(
           children: [
@@ -1366,13 +1470,13 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
               behavior: HitTestBehavior.opaque,
               onTap: _toggleSearch,
               child: SizedBox(
-                width: 30,
-                height: 30,
+                width: 28,
+                height: 28,
                 child: Center(
                   child: _Ico(
                     _searchOpen ? 'close' : 'search',
-                    size: 16,
-                    color: const Color(0xFFD9DEE8),
+                    size: 15,
+                    color: _searchOpen ? _kText : _kMuted,
                   ),
                 ),
               ),
@@ -1398,44 +1502,42 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                       ),
                     ),
             ),
+            if (_searchOpen) const SizedBox(width: _g2),
           ],
         ),
       );
 
-  Widget _layoutToggle() => Container(
-        height: 32,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: Colors.white.o(.035),
-          borderRadius: BorderRadius.circular(11),
-          border: Border.all(color: _kLine),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final v in const [_splitLayout, _gridLayout])
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => _setLayout(v),
-                child: Container(
-                  width: 30,
-                  height: 26,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _layout == v ? Colors.white.o(.12) : null,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: _Ico(v, size: 15, color: _layout == v ? Colors.white : _kDim),
+  /// Split / grid switch. It already lives inside the control capsule, so it
+  /// only needs its two icons and a soft pill behind the active one.
+  Widget _layoutToggle() => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final v in const [_splitLayout, _gridLayout])
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _setLayout(v),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _layout == v ? Colors.white.o(.11) : Colors.white.o(0),
+                  borderRadius: BorderRadius.circular(_rChip - 2),
+                ),
+                child: _Ico(
+                  v,
+                  size: 15,
+                  color: _layout == v ? _kText : _kDim,
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       );
 
   // ─────────── grid + preview ───────────
 
   Widget _browse(
-    double canvasWidth,
     _Kit t,
     AppStrings s,
     AppSettingsData settings,
@@ -1444,22 +1546,30 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     _PageData data,
     List<Channel> favorites,
   ) {
-    final previewWidth = (canvasWidth * .351).clamp(268.0, 316.0).roundToDouble();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 0, 12, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: _grid(t, s, settings, accent, data, favorites)),
-          if (_layout == _splitLayout) ...[
-            const SizedBox(width: 12),
-            SizedBox(
-              width: previewWidth,
-              child: _preview(t, s, settings, accent, accent2, data, favorites),
-            ),
-          ],
-        ],
-      ),
+    // The preview column is a share of the space the browse row actually has,
+    // clamped so it neither squeezes the grid on a small phone nor turns into
+    // a wide slab on a tablet.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final previewWidth =
+            (box.maxWidth * .32).clamp(258.0, 336.0).roundToDouble();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _grid(t, s, settings, accent, data, favorites)),
+              if (_layout == _splitLayout) ...[
+                const SizedBox(width: _g3),
+                SizedBox(
+                  width: previewWidth,
+                  child: _preview(t, s, settings, accent, accent2, data, favorites),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1485,18 +1595,23 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     }
 
     // Grid layout drops the preview panel, so cards get more room and show
-    // more of the artwork.
+    // more of the artwork. Card sizes are derived from a single tile ratio so
+    // a channel plate and a poster never end up with unrelated heights.
     final big = _layout == _gridLayout;
     final minWidth = isMovies
-        ? (big ? 112.0 : 84.0)
-        : (big ? 146.0 : 120.0);
-    final height = isMovies
-        ? (big ? 164.0 : 137.0)
-        : (big ? 159.0 : 104.0);
+        ? (big ? 116.0 : 88.0)
+        : (big ? 152.0 : 124.0);
+    const gap = 10.0;
 
     return LayoutBuilder(
       builder: (context, box) {
-        final columns = math.max(1, ((box.maxWidth + 5) / (minWidth + 9)).floor());
+        final columns = math.max(1, ((box.maxWidth + gap) / (minWidth + gap)).floor());
+        final tileWidth = (box.maxWidth - gap * (columns - 1)) / columns;
+        // Posters are 2:3; channel plates are wide, with a name strip under
+        // the logo. Both keep their own proportions at every column count.
+        final height = isMovies
+            ? (tileWidth * 1.5).clamp(104.0, 190.0)
+            : (tileWidth / 1.42 + 30).clamp(88.0, 168.0);
         final animate =
             DateTime.now().difference(_listShownAt).inMilliseconds < 500;
         return ScrollConfiguration(
@@ -1504,11 +1619,11 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
           child: GridView.builder(
             key: ValueKey('$_section-$_listVersion'),
             controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(2, 2, 2, 4),
+            padding: const EdgeInsets.fromLTRB(2, 4, 2, 6),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
-              mainAxisSpacing: 9,
-              crossAxisSpacing: 9,
+              mainAxisSpacing: gap,
+              crossAxisSpacing: gap,
               mainAxisExtent: height,
             ),
             itemCount: count,
@@ -1535,6 +1650,12 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
   bool _isFavorite(List<Channel> favorites, Channel c) =>
       favorites.any((f) => f.url == c.url);
 
+  /// A channel plate: tinted bloom, the logo, and a name strip.
+  ///
+  /// The selected state is one accent ring drawn once (the old version painted
+  /// a hairline *and* a 2px foreground ring, which read as a double border),
+  /// plus a soft accent halo behind the card so the eye finds it without the
+  /// card itself getting louder.
   Widget _channelCard(
     _Kit t,
     AppSettingsData settings,
@@ -1544,157 +1665,249 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     Channel c,
   ) {
     final on = data.selected?.url == c.url;
-    final radius = BorderRadius.circular(15);
+    final radius = BorderRadius.circular(_rCard);
     final number = data.numbers[c.url];
     final badge = settings.showResolutionBadge ? StreamQualityBadge.label(c) : null;
-    final wide = _layout == _gridLayout;
+    final tint = _tintOf(c);
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _itemTapped(c),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        clipBehavior: Clip.antiAlias,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
         decoration: BoxDecoration(
           borderRadius: radius,
-          border: Border.all(color: on ? accent : _kLine),
-          gradient: const LinearGradient(
-            begin: Alignment(-.25, -1),
-            end: Alignment(.25, 1),
-            colors: [Color(0xFF181D29), Color(0xFF10131B)],
+          boxShadow: on
+              ? [
+                  BoxShadow(
+                    color: accent.o(.28),
+                    blurRadius: 22,
+                    spreadRadius: -6,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : const [],
+        ),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: on ? accent : _kLine,
+              width: on ? 1.6 : 1,
+            ),
+            gradient: const LinearGradient(
+              begin: Alignment(-.25, -1),
+              end: Alignment(.25, 1),
+              colors: [Color(0xFF181D29), Color(0xFF0F1219)],
+            ),
           ),
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(color: on ? accent : accent.o(0), width: 2),
-        ),
-        child: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: CustomPaint(
-                    painter: _PlateGlow(_tintOf(c)),
-                    child: Center(
-                      child: ChannelLogoImage(
-                        logo: c.logo,
-                        channelName: c.name,
-                        width: wide ? 108 : 78,
-                        height: wide ? 96 : 52,
-                        fit: BoxFit.contain,
+          child: Stack(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: CustomPaint(
+                      painter: _PlateGlow(tint, strength: on ? 1.5 : 1),
+                      child: LayoutBuilder(
+                        builder: (context, box) {
+                          // The logo scales with the plate, but is measured in
+                          // real pixels rather than `double.infinity` because
+                          // the shared logo widget falls back to a lettered
+                          // avatar sized from these numbers — infinity there
+                          // would mean an infinite font size.
+                          final w = math.max(0.0, box.maxWidth - 18);
+                          final h = math.max(0.0, box.maxHeight - 18);
+                          return Center(
+                            child: ChannelLogoImage(
+                              logo: c.logo,
+                              channelName: c.name,
+                              width: w,
+                              height: h,
+                              fit: BoxFit.contain,
+                            ),
+                          );
+                        },
                       ),
                     ),
                   ),
-                ),
-                Container(
-                  height: 29,
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
-                  decoration: BoxDecoration(
-                    color: on ? accent.o(.14) : Colors.black.o(.2),
-                    border: Border(top: BorderSide(color: Colors.white.o(.045))),
-                  ),
-                  child: Row(
-                    children: [
-                      if (number != null) ...[
-                        Text(
-                          number.toString().padLeft(2, '0'),
-                          style: t(
-                            9.5,
-                            w: 800,
-                            color: on ? accent : _kDim,
-                            tabular: true,
+                  Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 9),
+                    decoration: BoxDecoration(
+                      color: on ? accent.o(.12) : Colors.black.o(.22),
+                      border: Border(
+                        top: BorderSide(color: Colors.white.o(.05)),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        if (number != null) ...[
+                          Text(
+                            number.toString().padLeft(2, '0'),
+                            style: t(
+                              9.5,
+                              w: 800,
+                              color: on ? accent : _kDim,
+                              tabular: true,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Expanded(
+                          child: Text(
+                            c.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t(11.5, w: on ? 700 : 600),
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        if (_isFavorite(favorites, c))
+                          _Ico('heart', size: 11, color: accent, filled: true),
                       ],
-                      Expanded(
-                        child: Text(
-                          c.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: t(11.5),
-                        ),
-                      ),
-                      if (_isFavorite(favorites, c))
-                        _Ico('heart', size: 11, color: accent, filled: true),
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            if (badge != null)
-              Positioned(top: 6, right: 6, child: _QualityTag(badge)),
-            if (on)
-              Positioned(
-                top: 7,
-                left: 8,
-                child: _Equalizer(color: accent, running: !settings.reduceMotion),
+                ],
               ),
-          ],
+              if (badge != null)
+                Positioned(top: 6, right: 6, child: _QualityTag(badge)),
+              if (on)
+                Positioned(
+                  top: 7,
+                  left: 8,
+                  child: _Equalizer(color: accent, running: !settings.reduceMotion),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  /// A poster tile. One accent ring plus an accent halo on the selected film,
+  /// a stronger bottom scrim so titles stay legible over bright artwork, and
+  /// the rating tucked into the corner when the catalogue carries one.
   Widget _movieTile(_Kit t, Channel c, Color accent) {
     final on = _selectedUrl[_section] == c.url;
-    final radius = BorderRadius.circular(13);
+    final radius = BorderRadius.circular(_rCard);
+    final rating = _metaOf(c).rating;
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _itemTapped(c),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
         decoration: BoxDecoration(
           borderRadius: radius,
-          border: Border.all(color: on ? accent : _kLine),
+          boxShadow: on
+              ? [
+                  BoxShadow(
+                    color: accent.o(.30),
+                    blurRadius: 22,
+                    spreadRadius: -6,
+                    offset: const Offset(0, 6),
+                  ),
+                ]
+              : const [],
         ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(color: on ? accent : accent.o(0), width: 2),
-        ),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ChannelLogoImage(
-              logo: c.logo,
-              channelName: c.name,
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-              fallback: _posterFallback(c),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            border: Border.all(
+              color: on ? accent : _kLine,
+              width: on ? 1.6 : 1,
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(7, 22, 7, 7),
-                decoration: BoxDecoration(
-                  gradient: _vertical([Colors.black.o(0), Colors.black.o(.88)]),
-                ),
-                child: Text(
-                  c.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t(10.5, w: 800, height: 1.2),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ChannelLogoImage(
+                logo: c.logo,
+                channelName: c.name,
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                fallback: _posterFallback(c),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(8, 26, 8, 8),
+                  decoration: BoxDecoration(
+                    gradient: _vertical([
+                      Colors.black.o(0),
+                      Colors.black.o(.55),
+                      Colors.black.o(.92),
+                    ]),
+                  ),
+                  child: Text(
+                    c.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t(10.5, w: 700, height: 1.25),
+                  ),
                 ),
               ),
-            ),
-          ],
+              if (rating != null)
+                Positioned(
+                  top: 6,
+                  right: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: Colors.black.o(.58),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: Colors.white.o(.12)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _Ico('star', size: 8, color: const Color(0xFFFFD46B), filled: true),
+                        const SizedBox(width: 3),
+                        Text(
+                          rating,
+                          style: t(8.5, w: 800, color: _kText, tabular: true),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  /// Empty state: a faint icon disc, a short title and one line of guidance.
   Widget _empty(_Kit t, String icon, String title, String subtitle) => Center(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _Ico(icon, size: 30, color: _kDim),
-              const SizedBox(height: 8),
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.o(.035),
+                  border: Border.all(color: _kLineSoft),
+                ),
+                child: _Ico(icon, size: 22, color: _kDim),
+              ),
+              const SizedBox(height: 12),
               Text(
                 title,
                 textAlign: TextAlign.center,
@@ -1702,13 +1915,13 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                 overflow: TextOverflow.ellipsis,
                 style: t(14, w: 800),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: _g1 + 2),
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: t(12, w: 600, color: _kMuted),
+                style: t(11.5, w: 500, color: _kMuted, height: 1.45),
               ),
             ],
           ),
@@ -1717,6 +1930,9 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
 
   // ─────────── preview panel ───────────
 
+  /// The panel the whole right column hangs on: one sheet, one radius, and a
+  /// accent bloom behind the artwork so the hero area reads as lit rather than
+  /// pasted on.
   Widget _preview(
     _Kit t,
     AppStrings s,
@@ -1728,14 +1944,65 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
   ) =>
       Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: _kLine),
-          gradient: _vertical(const [Color(0xFF141823), Color(0xFF0D1017)]),
-        ),
+        decoration: _surface(raised: true, radius: _rHero),
         child: _section == LandscapeDashboard.moviesSection
             ? _moviePreview(t, s, accent, accent2, data, favorites)
             : _channelPreview(t, s, settings, accent, accent2, data, favorites),
+      );
+
+  /// Hero band shared by both previews: the artwork, a soft bloom of its own
+  /// colour, and the artwork fading out at the bottom so it dissolves into the
+  /// panel instead of ending on a hard line above the text.
+  ///
+  /// The fade is a [ShaderMask] on the artwork rather than a fixed-colour
+  /// rectangle: the panel is itself a gradient, so a painted band would leave a
+  /// visible seam. Masking to transparent lets the panel's own surface show
+  /// through and the join is invisible at any panel colour.
+  Widget _hero(
+    Widget art, {
+    required Color tint,
+    required double height,
+    List<Widget> overlays = const [],
+  }) =>
+      SizedBox(
+        height: height,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (rect) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFFFFFFFF),
+                  Color(0xFFFFFFFF),
+                  Color(0x00FFFFFF),
+                ],
+                stops: [0, .62, 1],
+              ).createShader(Rect.fromLTWH(0, 0, rect.width, rect.height)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  art,
+                  // Tinted bloom over the artwork's top corner.
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topRight,
+                          end: Alignment.centerLeft,
+                          colors: [tint.o(.22), tint.o(0)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ...overlays,
+          ],
+        ),
       );
 
   Widget _channelPreview(
@@ -1752,6 +2019,7 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
 
     final badge = settings.showResolutionBadge ? StreamQualityBadge.label(c) : null;
     final isFav = _isFavorite(favorites, c);
+    final tint = _tintOf(c);
 
     // The next channel in the queue is real information the mock-up's
     // "Next · time · programme" line has no guide data for.
@@ -1764,39 +2032,45 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => widget.onOpenChannel(c),
-          child: SizedBox(
-            height: 168,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                _VideoBackdrop(
-                  tint: _tintOf(c),
-                  running: !settings.reduceMotion,
-                ),
-                Center(
+          child: _hero(
+            _VideoBackdrop(tint: tint, running: !settings.reduceMotion),
+            tint: tint,
+            // 148 fits the panel's vertical budget: hero + name row + group
+            // row + next-channel strip + primary button all sit inside the
+            // 292-unit browse band, so the Spacer keeps a little slack instead
+            // of the column overflowing.
+            height: 148,
+            overlays: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: ChannelLogoImage(
                     logo: c.logo,
                     channelName: c.name,
-                    width: 132,
-                    height: 72,
+                    width: 128,
+                    height: 66,
                     fit: BoxFit.contain,
                   ),
                 ),
-                Positioned(
-                  left: 10,
-                  top: 10,
-                  child: _LiveBadge(label: s.wcLive, color: accent),
-                ),
-                if (badge != null)
-                  Positioned(right: 10, top: 10, child: _QualityTag(badge)),
-                Positioned(right: 9, bottom: 9, child: _overlayButton('expand')),
-              ],
-            ),
+              ),
+              Positioned(
+                left: 11,
+                top: 11,
+                child: _LiveBadge(label: s.wcLive, color: accent),
+              ),
+              if (badge != null)
+                Positioned(right: 11, top: 11, child: _QualityTag(badge)),
+              Positioned(
+                right: 10,
+                bottom: 10,
+                child: _overlayButton('play'),
+              ),
+            ],
           ),
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 9, 12, 11),
+            padding: const EdgeInsets.fromLTRB(13, 2, 13, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1809,16 +2083,16 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                             if (data.numbers[c.url] != null) ...[
                               TextSpan(
                                 text: data.numbers[c.url]!.toString().padLeft(2, '0'),
-                                style: t(11, w: 800, color: _kDim, tabular: true),
+                                style: t(12, w: 800, color: accent.o(.85), tabular: true),
                               ),
-                              const WidgetSpan(child: SizedBox(width: 7)),
+                              const WidgetSpan(child: SizedBox(width: 8)),
                             ],
                             TextSpan(text: c.name),
                           ],
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: t(15, w: 800, spacing: -.2),
+                        style: t(15.5, w: 800, spacing: -.25),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1830,36 +2104,40 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Row(
                   children: [
-                    Text(
-                      s.categoriesTitle.toUpperCase(),
-                      style: t(9, w: 800, spacing: .9, color: accent),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        c.group,
+                        c.group.trim().isEmpty ? s.channelListTitle : c.group,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: t(11.5),
+                        style: t(11, w: 600, color: _kMuted),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                   decoration: BoxDecoration(
                     color: Colors.white.o(.04),
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: _kLine),
+                    borderRadius: BorderRadius.circular(_rChip),
+                    border: Border.all(color: _kLineSoft),
                   ),
                   child: Row(
                     children: [
-                      _Ico('play', size: 11, color: _kMuted),
-                      const SizedBox(width: 6),
+                      _Ico('play', size: 10, color: _kMuted),
+                      const SizedBox(width: 7),
                       Expanded(
                         child: Text(
                           next == null
@@ -1896,13 +2174,15 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
 
     final isFav = _isFavorite(favorites, c);
     final meta = _metaOf(c);
+    final tint = _tintOf(c);
 
     Widget fact(String text, {Color color = _kMuted}) => Container(
           margin: const EdgeInsets.only(right: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
             color: Colors.white.o(.06),
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: _kLineSoft),
           ),
           child: Text(
             text,
@@ -1917,27 +2197,29 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
         GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => widget.onOpenChannel(c),
-          child: SizedBox(
-            height: 168,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ChannelLogoImage(
-                  logo: c.logo,
-                  channelName: c.name,
-                  width: double.infinity,
-                  height: double.infinity,
-                  fit: BoxFit.cover,
-                  fallback: _posterFallback(c),
-                ),
-                Positioned(right: 9, bottom: 9, child: _overlayButton('play')),
-              ],
+          child: _hero(
+            ChannelLogoImage(
+              logo: c.logo,
+              channelName: c.name,
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.cover,
+              fallback: _posterFallback(c),
             ),
+            tint: tint,
+            height: 136,
+            overlays: [
+              Positioned(
+                right: 10,
+                bottom: 10,
+                child: _overlayButton('play'),
+              ),
+            ],
           ),
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 9, 12, 11),
+            padding: const EdgeInsets.fromLTRB(13, 2, 13, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -1946,9 +2228,9 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                     Expanded(
                       child: Text(
                         c.name,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: t(15, w: 800, spacing: -.2),
+                        style: t(15.5, w: 800, spacing: -.25, height: 1.2),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -1960,7 +2242,7 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 6),
                 Row(
                   children: [
                     if (meta.rating != null)
@@ -1971,12 +2253,13 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                         child: Container(
                           margin: const EdgeInsets.only(right: 6),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
+                            horizontal: 7,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
                             color: Colors.white.o(.06),
-                            borderRadius: BorderRadius.circular(5),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: _kLineSoft),
                           ),
                           child: Text(
                             c.group,
@@ -1988,14 +2271,16 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 7),
-                Text(
-                  meta.plot.isEmpty ? c.name : meta.plot,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: t(10.5, w: 600, color: _kMuted, height: 1.5),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: Text(
+                    meta.plot.isEmpty ? c.name : meta.plot,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: t(10.5, w: 500, color: _kMuted, height: 1.55),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(height: _g2),
                 _primary(s.movieDetailsTitle, accent, accent2,
                     () => widget.onOpenChannel(c)),
               ],
@@ -2008,6 +2293,8 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
 
   // ─────────── shared bits ───────────
 
+  /// A small icon button on the panel surface (favorite). Same size and radius
+  /// as the overlay button so the two read as one family.
   Widget _squareButton(
     String icon, {
     required VoidCallback onTap,
@@ -2017,14 +2304,15 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
       GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
           width: 30,
           height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            color: on ? accent.o(.14) : null,
-            border: Border.all(color: on ? accent.o(.35) : _kLine),
+            borderRadius: BorderRadius.circular(_rChip - 1),
+            color: on ? accent.o(.16) : Colors.white.o(.04),
+            border: Border.all(color: on ? accent.o(.42) : _kLine),
           ),
           child: _Ico(icon, size: 15, color: on ? accent : _kMuted, filled: on),
         ),
@@ -2035,27 +2323,37 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
         height: 30,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: Colors.black.o(.5),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Colors.white.o(.14)),
+          color: Colors.black.o(.52),
+          borderRadius: BorderRadius.circular(_rChip - 1),
+          border: Border.all(color: Colors.white.o(.16)),
         ),
-        child: _Ico(icon, size: 15),
+        child: _Ico(icon, size: 14),
       );
 
+  /// The one filled button in the panel. It carries a soft accent glow so it
+  /// stays the obvious action even next to a bright poster.
   Widget _primary(String label, Color accent, Color accent2, VoidCallback onTap) =>
       GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          height: 35,
+          height: 36,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(_rControl),
             gradient: _diagonal([accent, accent2]),
+            boxShadow: [
+              BoxShadow(
+                color: accent.o(.32),
+                blurRadius: 18,
+                spreadRadius: -6,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _Ico('play', size: 14, color: Colors.white),
+              _Ico('play', size: 13, color: Colors.white),
               const SizedBox(width: 7),
               Flexible(
                 child: Text(
@@ -2066,6 +2364,7 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     color: Colors.white,
+                    letterSpacing: .1,
                   ),
                 ),
               ),

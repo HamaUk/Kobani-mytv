@@ -58,6 +58,8 @@ scratch/
 
 # Local scratch & dump files
 android/build_output.txt
+# Decoded build/compile/debug log dumps (must never be committed)
+*.dec.txt
 windows/
 /*.html
 /*.json

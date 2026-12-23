@@ -101,11 +101,12 @@ class NativeExoPlayer(
     var textureId: Long = -1
         private set
 
-    // Ghosten-identical HTTP factory: cross-protocol redirects + custom User-Agent
+    // Ghosten-identical HTTP factory: cross-protocol redirects + custom User-Agent.
+    // Timeouts come from PlayerTuning so a slow link is not read as a dead one.
     private val httpDataSourceFactory = DefaultHttpDataSource.Factory()
         .setAllowCrossProtocolRedirects(true)
-        .setConnectTimeoutMs(8_000)
-        .setReadTimeoutMs(8_000)
+        .setConnectTimeoutMs(PlayerTuning.CONNECT_TIMEOUT_MS)
+        .setReadTimeoutMs(PlayerTuning.READ_TIMEOUT_MS)
 
     init {
         player = buildPlayer()
@@ -120,35 +121,14 @@ class NativeExoPlayer(
     }
 
     /**
-     * Reads the buffer preference written by Dart (`AppSettingsData.persist`).
+     * Reads the buffer preference written by Dart (`AppSettingsData.bufferLevel`).
      *
      * SharedPreferences stores Dart's `settings_buffer_level` under the
      * `flutter.` prefix, so the raw value is one of `low`, `normal`, `high`.
-     * Anything else (first run, unreadable prefs) falls back to `normal`,
-     * which keeps the original 32s / 64s buffer.
+     * Anything else (first run, unreadable prefs) falls back to `normal`.
      */
-    private fun bufferLevel(): String {
-        return try {
-            context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                .getString("flutter.settings_buffer_level", "normal") ?: "normal"
-        } catch (e: Exception) {
-            "normal"
-        }
-    }
-
-    /** Minimum buffer hold-back. Bigger = smoother on a weak connection. */
-    private fun bufferMinMs(): Int = when (bufferLevel()) {
-        "low" -> 15000
-        "high" -> 60000
-        else -> 32000
-    }
-
-    /** Maximum buffer ahead of the playhead. */
-    private fun bufferMaxMs(): Int = when (bufferLevel()) {
-        "low" -> 30000
-        "high" -> 120000
-        else -> 64000
-    }
+    private fun bufferLevel(): PlayerTuning.BufferLevel =
+        PlayerTuning.bufferLevel(context)
 
     /**
      * Builds the ExoPlayer with all Ghosten-level optimizations.
@@ -165,25 +145,22 @@ class NativeExoPlayer(
                 DefaultDataSource.Factory(context, httpDataSourceFactory)
             )
 
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                bufferMinMs(),
-                bufferMaxMs(),
-                2500,  // Buffer for playback to start 2.5s
-                5000   // Buffer for playback to resume 5s
-            )
-            .build()
+        // Buffer sizes follow the user's preference (PlayerTuning), and the
+        // load error policy retries a slow link instead of failing the stream.
+        val loadControl = PlayerTuning.loadControl(bufferLevel())
 
         val exo = ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setMediaSourceFactory(mediaSourceFactory)
             .setLoadControl(loadControl)
+            .setLoadErrorHandlingPolicy(PlayerTuning.errorPolicy())
             .setSeekParameters(SeekParameters(3_000_000, 3_000_000)) // Fast seeks for live
             .build()
 
         exo.addListener(this)
 
-        // Default track params: start with SD for fastest first frame, auto-upgrades to HD
+        // Start on the SD rendition so the first frame appears fast; ABR then
+        // climbs to the highest rendition the connection can actually hold.
         exo.trackSelectionParameters = exo.trackSelectionParameters
             .buildUpon()
             .setMaxVideoSizeSd()

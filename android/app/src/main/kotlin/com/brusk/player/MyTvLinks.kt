@@ -80,11 +80,51 @@ object MyTvLinks {
     @Volatile private var fetchedAt: Long = 0L
     @Volatile private var lastAttempt: Long = 0L
 
+    /**
+     * Serialises the backend fetch only — NOT the callers that already have a
+     * fresh list.
+     *
+     * This used to be a plain `@Synchronized` on [ensureFresh], so while one
+     * channel was waiting for the link list every other caller (channel zap,
+     * MultiView tile) blocked behind it. Now at most one fetch runs at a time
+     * and callers with a fresh list return immediately; a caller that actually
+     * needs a new token (cold start, or the retry after `invalidate()`) waits
+     * for the fetch that is already running instead of starting a second one —
+     * handing back the token that just failed would only fail again.
+     */
+    private val fetchLock = java.util.concurrent.locks.ReentrantLock()
+    private val fetchDone: java.util.concurrent.locks.Condition = fetchLock.newCondition()
+    @Volatile private var fetchInFlight = false
+
     // ─── Public API ──────────────────────────────────────────────────────
 
     /** True for the tokenised MyTV links (every bundled live channel). */
     fun looksLikeMyTvLink(url: String): Boolean =
         url.contains("__ih__") || url.contains("__hi__")
+
+    /**
+     * Starts the link refresh in the background so the index is already warm
+     * the first time the viewer opens a channel.
+     *
+     * Called from the app entry points. Without this the first channel of
+     * every cold start paid the full backend round trip out of its own
+     * playback start-up time.
+     */
+    fun warmUp() {
+        // Cheap early-out before spawning a thread: the list is still fresh, a
+        // fetch is already running, or the backend was asked moments ago. Keeps
+        // a channel-zapping burst from spawning a thread per channel.
+        val now = System.currentTimeMillis()
+        if (index != null && now - fetchedAt < TTL_MS) return
+        if (fetchInFlight) return
+        if (now - lastAttempt < MIN_FORCE_GAP_MS) return
+        Thread({
+            try {
+                ensureFresh()
+            } catch (_: Exception) {
+            }
+        }, "MyTvLinks-warmup").start()
+    }
 
     /**
      * Swap [url] for its current MyTV twin. Returns [url] untouched when it is
@@ -93,8 +133,19 @@ object MyTvLinks {
      */
     fun resolve(url: String): String {
         if (!looksLikeMyTvLink(url)) return url
-        ensureFresh()
+        // With no list at all, or after invalidate(), there is nothing usable
+        // to fall back to, so wait for the fetch. Otherwise use what we have
+        // and let the refresh happen behind the playback start.
+        if (needsFresh()) ensureFresh()
+        else warmUp()
         return lookup(url) ?: url
+    }
+
+    /** True when there is no usable, un-invalidated list to look a link up in. */
+    private fun needsFresh(): Boolean {
+        val current = index ?: return true
+        if (current.byKey.isEmpty()) return true
+        return System.currentTimeMillis() - fetchedAt >= TTL_MS
     }
 
     /**
@@ -103,9 +154,10 @@ object MyTvLinks {
      * session token, and the only cure is a freshly issued link.
      *
      * Deliberately lock-free — it is called from the player's error callback on
-     * the main thread, and [ensureFresh] holds the lock while it is on the
-     * network. The index itself is kept: if the refetch fails the old links are
-     * still tried, which is no worse than having nothing.
+     * the main thread, and the fetch runs on a worker. The index itself is
+     * kept: if the refetch fails the old links are still tried, which is no
+     * worse than having nothing. Clearing `fetchedAt` is what makes the next
+     * [resolve] wait for a fresh token instead of reusing the failed one.
      */
     fun invalidate() {
         fetchedAt = 0L
@@ -121,7 +173,15 @@ object MyTvLinks {
 
     // ─── Cache ───────────────────────────────────────────────────────────
 
-    @Synchronized
+    /**
+     * Refreshes the index when it is missing or older than [TTL_MS].
+     *
+     * Only ONE fetch ever runs: the first caller takes the fetch flag and does
+     * the network call, and every caller that actually needs the new list
+     * waits on [fetchDone] for it to finish instead of issuing a second (or a
+     * stale) request. Callers that merely want a warm cache never get here —
+     * they go through [warmUp].
+     */
     private fun ensureFresh(): Boolean {
         val now = System.currentTimeMillis()
         val current = index
@@ -133,7 +193,27 @@ object MyTvLinks {
         // loop (or an offline device) cannot hammer it.
         if (now - lastAttempt < MIN_FORCE_GAP_MS) return current != null
 
-        lastAttempt = now
+        fetchLock.lock()
+        try {
+            // Another thread is fetching: wait for its result rather than
+            // starting a second fetch or returning the token that just failed.
+            if (fetchInFlight) {
+                while (fetchInFlight) {
+                    try {
+                        fetchDone.await()
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        return index != null
+                    }
+                }
+                return index != null
+            }
+            fetchInFlight = true
+            lastAttempt = System.currentTimeMillis()
+        } finally {
+            fetchLock.unlock()
+        }
+
         return try {
             val fresh = fetchIndex()
             if (fresh.byKey.isEmpty()) {
@@ -148,6 +228,14 @@ object MyTvLinks {
             // Keep whatever we already had: an old token is better than none.
             Log.w(TAG, "MyTV link refresh failed: ${e.message}")
             false
+        } finally {
+            fetchLock.lock()
+            try {
+                fetchInFlight = false
+                fetchDone.signalAll()
+            } finally {
+                fetchLock.unlock()
+            }
         }
     }
 

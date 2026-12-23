@@ -30,6 +30,9 @@ class MainActivity: FlutterActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         GlobalProxyBypass.apply() // Enforce proxy bypass for ExoPlayer and native HTTP
+        // Warm the MyTV link index during Flutter start-up so the first channel
+        // of a cold start does not pay the backend round trip itself.
+        com.brusk.player.MyTvLinks.warmUp()
         if (isTelevisionDevice()) {
             val intent = android.content.Intent(this, com.brusk.app.tv.TvMainActivity::class.java)
             startActivity(intent)

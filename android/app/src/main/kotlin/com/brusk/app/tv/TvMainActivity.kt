@@ -59,6 +59,10 @@ class TvMainActivity : ComponentActivity() {
             android.util.Log.e("Aptabase", "Failed to initialize Aptabase", e)
         }
         com.brusk.app.GlobalProxyBypass.apply() // Enforce proxy bypass for ExoPlayer and native HTTP
+        // Start the MyTV link refresh while the dashboard is still loading, so
+        // the first channel of a cold start does not pay the backend round trip
+        // out of its own playback start-up time.
+        com.brusk.player.MyTvLinks.warmUp()
         
         val sharedPrefs = getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->

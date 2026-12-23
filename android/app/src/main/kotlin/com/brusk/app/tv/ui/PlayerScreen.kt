@@ -343,21 +343,14 @@ fun PlayerScreen(
     // ── ExoPlayer ──────────────────────────────────────────────
     // Built once per decoder mode — released via DisposableEffect(exoPlayer)
     val exoPlayer = remember(selectedDecoder) {
-        val loadControl = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(
-                /* minBufferMs   */ 5_000,
-                /* maxBufferMs   */ 30_000,
-                /* bufferForPlayback */ 2_000,
-                /* bufferForPlaybackAfterRebuffer */ 5_000
-            )
-            .setPrioritizeTimeOverSizeThresholds(true)
-            .build()
+        // Buffer sizes come from the user's "Buffer" preference. They used to be
+        // hardcoded at 2s-to-start / 5s-after-rebuffer, which made a slow
+        // connection freeze, come back, and freeze again a second later.
+        val loadControl = com.brusk.player.PlayerTuning.loadControl(
+            com.brusk.player.PlayerTuning.bufferLevel(context)
+        )
 
-        val httpFactory = DefaultHttpDataSource.Factory()
-            .setUserAgent("SmartIPTV/1.0")
-            .setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(10_000)
-            .setReadTimeoutMs(15_000)
+        val httpFactory = com.brusk.player.PlayerTuning.httpDataSourceFactory("SmartIPTV/1.0")
 
         // EXTENSION_RENDERER_MODE_PREFER — uses hardware decoder if available,
         // falls back to software. Works on Chinese boxes that only expose SW decoders.
@@ -372,6 +365,7 @@ fun PlayerScreen(
         ExoPlayer.Builder(context)
             .setRenderersFactory(renderersFactory)
             .setLoadControl(loadControl)
+            .setLoadErrorHandlingPolicy(com.brusk.player.PlayerTuning.errorPolicy())
             .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
             .build()
             .apply {
@@ -379,6 +373,51 @@ fun PlayerScreen(
                 // SCALE_TO_FIT works on every TV regardless of resolution
                 videoScalingMode = androidx.media3.common.C.VIDEO_SCALING_MODE_SCALE_TO_FIT
             }
+    }
+
+    // Applies the manual "Video quality" preference (Auto / 1080p / 720p / 480p /
+    // 360p). It has existed in the TV settings screen for a long time but was
+    // never read by the player — so choosing a lower quality to stop freezing
+    // had no effect at all. Re-applied after each stream open, because a new
+    // media source resets the track overrides.
+    fun applyQualityCap() {
+        val cap = com.brusk.player.PlayerTuning.qualityHeightCap(
+            AppPreferences(context).videoQuality
+        )
+        // MAX_VALUE is how Media3 spells "no bitrate cap"; there is no clear*().
+        val params = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .clearVideoSizeConstraints()
+            .setMaxVideoBitrate(Int.MAX_VALUE)
+        if (cap != null) {
+            val maxWidth = cap * 16 / 9
+            params.setMaxVideoSize(maxWidth, cap)
+            com.brusk.player.PlayerTuning.qualityBitrateCap(cap)?.let { params.setMaxVideoBitrate(it) }
+        }
+        exoPlayer.trackSelectionParameters = params.build()
+    }
+
+    // Applies the "Audio language" and "Subtitle language" choices from the TV
+    // settings screen. Both were saved to SharedPreferences and then ignored by
+    // the player, so picking Kurdish audio or English subtitles did nothing.
+    fun applyLanguagePrefs() {
+        val prefs = AppPreferences(context)
+        val audioIso = com.brusk.player.PlayerTuning.isoLanguageCode(prefs.audioLang)
+        val subIso = com.brusk.player.PlayerTuning.isoLanguageCode(prefs.subLang)
+
+        val params = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .clearOverridesOfType(androidx.media3.common.C.TRACK_TYPE_AUDIO)
+        if (audioIso != null) params.setPreferredAudioLanguage(audioIso)
+
+        // "Off" (subIso == null) hides subtitles; a language turns them on.
+        params.setTrackTypeDisabled(
+            androidx.media3.common.C.TRACK_TYPE_TEXT,
+            subIso == null,
+        )
+        if (subIso != null) params.setPreferredTextLanguage(subIso)
+
+        exoPlayer.trackSelectionParameters = params.build()
     }
 
 
@@ -502,11 +541,8 @@ fun PlayerScreen(
 
             val referer = ch?.referer
 
-            val dynamicHttpFactory = DefaultHttpDataSource.Factory()
-                .setUserAgent(userAgent)
-                .setAllowCrossProtocolRedirects(true)
-                .setConnectTimeoutMs(10_000)
-                .setReadTimeoutMs(15_000)
+            val dynamicHttpFactory = com.brusk.player.PlayerTuning
+                .httpDataSourceFactory(userAgent)
 
             val requestProps = mutableMapOf<String, String>()
             requestProps["X-Optic-Security-Token"] = "k4k-secure-stream-99X"
@@ -523,6 +559,11 @@ fun PlayerScreen(
             }
 
             val mediaSource = mediaSourceFactory.createMediaSource(builder.build())
+
+            // Re-apply the manual quality cap: a new media source resets the
+            // track overrides set for the previous channel.
+            applyQualityCap()
+            applyLanguagePrefs()
 
             exoPlayer.setMediaSource(mediaSource)
             exoPlayer.prepare()

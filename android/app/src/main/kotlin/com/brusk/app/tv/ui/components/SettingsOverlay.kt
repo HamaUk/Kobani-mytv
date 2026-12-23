@@ -210,7 +210,12 @@ fun SettingsOverlay(
                             saveStringPref("settings.audio_lang", it)
                         },
                         selectedSubLang = selectedSubLang,
-                        onSubLangChange = { selectedSubLang = it }
+                        onSubLangChange = {
+                            selectedSubLang = it
+                            // Was never written back, so the subtitle choice was
+                            // lost the moment the overlay closed.
+                            saveStringPref("settings.sub_lang", it)
+                        }
                     )
                     "parental" -> ParentalControlsSection(
                         appLanguage = appLanguage,

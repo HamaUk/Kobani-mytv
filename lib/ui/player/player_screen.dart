@@ -256,7 +256,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
 
     final p = OpticPlayer();
     _player = p;
-    await p.setMaxResolution(1080);
+    // "Data saver" caps the stream at SD. It used to be saved and then ignored
+    // by the player, so enabling it on a slow connection changed nothing.
+    await p.setMaxResolution(_settings.dataSaverMode ? 480 : 1080);
     // Preferred audio track, from the "Default audio language" preference.
     await p.setAudioLanguage(_settings.audioLanguage);
 

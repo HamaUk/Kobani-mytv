@@ -24,7 +24,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' as intl;
 
 import '../../core/theme.dart';
 import '../../core/time_and_quality.dart';
@@ -837,11 +836,7 @@ class LandscapeDashboard extends ConsumerStatefulWidget {
 }
 
 class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
-  static const _splitLayout = 'split';
-  static const _gridLayout = 'grid';
-
   late String _section = widget.initialSection;
-  String _layout = _splitLayout;
 
   final Map<String, String> _category = {
     LandscapeDashboard.liveSection: 'all',
@@ -856,14 +851,8 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     LandscapeDashboard.favoritesSection: '',
   };
 
-  String _query = '';
-  bool _searchOpen = false;
-
-  final TextEditingController _search = TextEditingController();
-  final FocusNode _searchFocus = FocusNode();
   final ScrollController _scroll = ScrollController();
 
-  Timer? _clockTimer;
   Timer? _toastTimer;
   String? _toast;
   bool _toastVisible = false;
@@ -874,23 +863,10 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
   DateTime _listShownAt = DateTime.now();
 
   @override
-  void initState() {
-    super.initState();
-    // The clock in the top bar only needs to move once a minute; ten seconds
-    // keeps it honest without rebuilding a scrolling grid constantly.
-    _clockTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
   void didUpdateWidget(LandscapeDashboard old) {
     super.didUpdateWidget(old);
     if (old.initialSection != widget.initialSection) {
       _section = widget.initialSection;
-      _query = '';
-      _searchOpen = false;
-      _search.clear();
       _listVersion++;
       _listShownAt = DateTime.now();
     }
@@ -898,21 +874,12 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
 
   @override
   void dispose() {
-    _clockTimer?.cancel();
     _toastTimer?.cancel();
-    _search.dispose();
-    _searchFocus.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
   // ─────────── actions ───────────
-
-  void _clearSearch() {
-    _query = '';
-    _searchOpen = false;
-    _search.clear();
-  }
 
   void _listChanged() {
     _listVersion++;
@@ -927,53 +894,25 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     HapticFeedback.selectionClick();
     setState(() {
       _section = id;
-      _clearSearch();
       _listChanged();
     });
   }
 
   void _pickCategory(String key) {
-    if ((_category[_section] ?? 'all') == key && _query.isEmpty) return;
+    if ((_category[_section] ?? 'all') == key) return;
     HapticFeedback.selectionClick();
     setState(() {
       _category[_section] = key;
-      _clearSearch();
       _listChanged();
     });
   }
 
-  void _setLayout(String value) {
-    if (_layout == value) return;
-    HapticFeedback.selectionClick();
-    setState(() {
-      _layout = value;
-      _listChanged();
-    });
-  }
-
-  void _toggleSearch() {
-    setState(() {
-      if (_searchOpen) {
-        _clearSearch();
-        _listChanged();
-      } else {
-        _searchOpen = true;
-      }
-    });
-    if (_searchOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _searchFocus.requestFocus();
-      });
-    }
-  }
-
-  /// A card tap selects the channel. In the split layout the preview panel is
-  /// the focus, so a second tap starts playback; in the grid layout one tap is
-  /// enough, because there is no preview to look at.
+  /// A card tap selects the channel; the preview panel is the focus, so a
+  /// second tap starts playback.
   void _itemTapped(Channel c) {
     final again = _selectedUrl[_section] == c.url;
     setState(() => _selectedUrl[_section] = c.url);
-    if (_layout == _gridLayout || again) widget.onOpenChannel(c);
+    if (again) widget.onOpenChannel(c);
   }
 
   void _toggleFavorite(Channel c, AppStrings s) {
@@ -1036,20 +975,9 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
       for (final g in ordered) g: pool.where((c) => c.group.trim() == g).length,
     };
 
-    final inCategory = category == 'all'
+    final items = category == 'all'
         ? pool
         : pool.where((c) => c.group.trim() == category).toList();
-
-    // A search looks across the whole section: hiding a match because it sits
-    // in another category would be a puzzle, not a feature.
-    final q = _query.trim().toLowerCase();
-    final items = q.isEmpty
-        ? inCategory
-        : pool
-            .where((c) =>
-                c.name.toLowerCase().contains(q) ||
-                c.group.toLowerCase().contains(q))
-            .toList();
 
     final numbers = <String, int>{};
     if (section != LandscapeDashboard.moviesSection) {
@@ -1136,34 +1064,29 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
       Stack(
         children: [
           Positioned(
-            left: 10,
-            top: 10,
-            bottom: 10,
-            width: 68,
+            left: 8,
+            top: 8,
+            bottom: 8,
+            width: 64,
             child: _rail(t, s, accent, accent2),
           ),
-          // The header is one calm band: brand + section on the left, controls
-          // on the right. The category chips used to sit between them, which
-          // turned the top of the screen into a wall of controls; they now get
-          // a quiet row of their own underneath.
+          // One calm band: brand and section on the left, the category chips
+          // filling the rest of the row. The search field, layout switch and
+          // clock capsule that used to sit here are gone, so the top of the
+          // screen is categories right away and the grid starts higher.
           Positioned(
-            left: 86,
-            right: 14,
-            top: 6,
-            height: 52,
+            left: 76,
+            right: 6,
+            top: 4,
+            height: 44,
             child: _topBar(t, s, settings, accent, data),
           ),
+          // The grid runs to the very bottom of the screen — no dead band
+          // under the last row.
           Positioned(
-            left: 86,
-            right: 14,
-            top: 58,
-            height: 30,
-            child: _chipsRow(t, s, data, accent),
-          ),
-          Positioned(
-            left: 86,
-            right: 14,
-            top: 96,
+            left: 76,
+            right: 6,
+            top: 50,
             bottom: 0,
             child: _browse(
               t,
@@ -1322,6 +1245,10 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
 
   // ─────────── top bar ───────────
 
+  /// One compact header band: brand + section on the left, the category chips
+  /// taking up all remaining width. The old control capsule (search field,
+  /// layout switch, clock + date) was removed, which also lifts the grid up by
+  /// the height of the separate chips row it replaced.
   Widget _topBar(
     _Kit t,
     AppStrings s,
@@ -1329,43 +1256,24 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     Color accent,
     _PageData data,
   ) {
-    final now = DateTime.now();
-    final clock = TimeFormat.clock(now, use12Hour: settings.clock12h);
-    final date = intl.DateFormat('EEE d MMM').format(now);
-
     return Row(
       children: [
         const KobaniWordmark(height: 14),
         const SizedBox(width: 12),
         Container(width: 1, height: 18, color: Colors.white.o(.10)),
         const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            _sectionTitle(s),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: t(16, w: 800, spacing: -.25),
-          ),
+        Text(
+          _sectionTitle(s),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: t(16, w: 800, spacing: -.25),
         ),
         const SizedBox(width: _g3),
-        // Controls sit in one shallow capsule so they read as a single object
-        // rather than three loose buttons.
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: Colors.white.o(.032),
-            borderRadius: BorderRadius.circular(_rChip + 3),
-            border: Border.all(color: _kLineSoft),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _searchBox(t, s, accent),
-              const SizedBox(width: 2),
-              _layoutToggle(),
-              const SizedBox(width: 2),
-              _clockChip(t, clock, date),
-            ],
+        // Category chips fill the rest of the header band.
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _chipsRow(t, s, data, accent),
           ),
         ),
       ],
@@ -1379,22 +1287,8 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
         _ => s.navLiveTv,
       };
 
-  /// Clock + date, padded to a fixed width so the control capsule does not
-  /// jitter as the digits change.
-  Widget _clockChip(_Kit t, String clock, String date) => SizedBox(
-        width: 60,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(clock, style: t(13, w: 800, height: 1.15, tabular: true)),
-            Text(date, style: t(8.5, w: 600, color: _kDim, height: 1.2)),
-          ],
-        ),
-      );
-
-  /// Category chips on their own band under the header. A section with no
-  /// groups simply leaves the band empty instead of printing a title twice.
+  /// Category chips. A section with no groups simply stays empty instead of
+  /// printing a title twice.
   Widget _chipsRow(_Kit t, AppStrings s, _PageData data, Color accent) {
     if (data.chips.isEmpty) return const SizedBox.shrink();
     return SingleChildScrollView(
@@ -1414,7 +1308,7 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
   /// slab, which keeps the row quiet; its count always shows, dimmed, so the
   /// number never pops in and out as you switch categories.
   Widget _chip(_Kit t, Color accent, String key, String label, int count) {
-    final on = _query.trim().isEmpty && (_category[_section] ?? 'all') == key;
+    final on = (_category[_section] ?? 'all') == key;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _pickCategory(key),
@@ -1452,89 +1346,6 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     );
   }
 
-  /// The field grows out of the capsule when opened and collapses back to a
-  /// single icon, so the header never reserves width it is not using.
-  Widget _searchBox(_Kit t, AppStrings s, Color accent) => AnimatedContainer(
-        duration: const Duration(milliseconds: 230),
-        curve: Curves.easeOut,
-        width: _searchOpen ? 172 : 28,
-        height: 28,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: _searchOpen ? Colors.white.o(.06) : Colors.white.o(0),
-          borderRadius: BorderRadius.circular(_rChip - 2),
-        ),
-        child: Row(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: _toggleSearch,
-              child: SizedBox(
-                width: 28,
-                height: 28,
-                child: Center(
-                  child: _Ico(
-                    _searchOpen ? 'close' : 'search',
-                    size: 15,
-                    color: _searchOpen ? _kText : _kMuted,
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: !_searchOpen
-                  ? const SizedBox.shrink()
-                  : TextField(
-                      controller: _search,
-                      focusNode: _searchFocus,
-                      onChanged: (v) => setState(() {
-                        _query = v;
-                        _listChanged();
-                      }),
-                      cursorColor: accent,
-                      cursorHeight: 14,
-                      textInputAction: TextInputAction.search,
-                      style: t(12, w: 600, height: 1.3),
-                      decoration: InputDecoration.collapsed(
-                        filled: false,
-                        hintText: s.searchHint,
-                        hintStyle: t(12, w: 600, height: 1.3, color: _kDim),
-                      ),
-                    ),
-            ),
-            if (_searchOpen) const SizedBox(width: _g2),
-          ],
-        ),
-      );
-
-  /// Split / grid switch. It already lives inside the control capsule, so it
-  /// only needs its two icons and a soft pill behind the active one.
-  Widget _layoutToggle() => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final v in const [_splitLayout, _gridLayout])
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => _setLayout(v),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 28,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _layout == v ? Colors.white.o(.11) : Colors.white.o(0),
-                  borderRadius: BorderRadius.circular(_rChip - 2),
-                ),
-                child: _Ico(
-                  v,
-                  size: 15,
-                  color: _layout == v ? _kText : _kDim,
-                ),
-              ),
-            ),
-        ],
-      );
-
   // ─────────── grid + preview ───────────
 
   Widget _browse(
@@ -1553,21 +1364,16 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
       builder: (context, box) {
         final previewWidth =
             (box.maxWidth * .32).clamp(258.0, 336.0).roundToDouble();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: _grid(t, s, settings, accent, data, favorites)),
-              if (_layout == _splitLayout) ...[
-                const SizedBox(width: _g3),
-                SizedBox(
-                  width: previewWidth,
-                  child: _preview(t, s, settings, accent, accent2, data, favorites),
-                ),
-              ],
-            ],
-          ),
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: _grid(t, s, settings, accent, data, favorites)),
+            const SizedBox(width: _g3),
+            SizedBox(
+              width: previewWidth,
+              child: _preview(t, s, settings, accent, accent2, data, favorites),
+            ),
+          ],
         );
       },
     );
@@ -1585,22 +1391,15 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
     final count = data.items.length;
 
     if (count == 0) {
-      if (_query.trim().isNotEmpty) {
-        return _empty(t, 'search', s.nothingFound, s.tryAnotherName);
-      }
       if (_section == LandscapeDashboard.favoritesSection) {
         return _empty(t, 'heart', s.noFavorites, s.noFavoritesHint);
       }
       return _empty(t, 'tv', s.noChannelsInSection, s.noChannelsHint);
     }
 
-    // Grid layout drops the preview panel, so cards get more room and show
-    // more of the artwork. Card sizes are derived from a single tile ratio so
-    // a channel plate and a poster never end up with unrelated heights.
-    final big = _layout == _gridLayout;
-    final minWidth = isMovies
-        ? (big ? 116.0 : 88.0)
-        : (big ? 152.0 : 124.0);
+    // Card sizes are derived from a single tile ratio so a channel plate and a
+    // poster never end up with unrelated heights.
+    final minWidth = isMovies ? 88.0 : 124.0;
     const gap = 10.0;
 
     return LayoutBuilder(
@@ -1609,9 +1408,18 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
         final tileWidth = (box.maxWidth - gap * (columns - 1)) / columns;
         // Posters are 2:3; channel plates are wide, with a name strip under
         // the logo. Both keep their own proportions at every column count.
-        final height = isMovies
+        final base = isMovies
             ? (tileWidth * 1.5).clamp(104.0, 190.0)
             : (tileWidth / 1.42 + 30).clamp(88.0, 168.0);
+        // Stretch the tiles when there are enough of them to fill the screen:
+        // the last row then reaches the bottom instead of leaving an empty
+        // band under it. With a short list the tiles keep their natural size.
+        final rowsThatFit =
+            math.max(1, ((box.maxHeight + gap) / (base + gap)).floor());
+        final rowsNeeded = (count / columns).ceil();
+        final height = rowsNeeded >= rowsThatFit
+            ? math.max(base, (box.maxHeight - gap * (rowsThatFit - 1)) / rowsThatFit)
+            : base;
         final animate =
             DateTime.now().difference(_listShownAt).inMilliseconds < 500;
         return ScrollConfiguration(
@@ -1619,7 +1427,7 @@ class _LandscapeDashboardState extends ConsumerState<LandscapeDashboard> {
           child: GridView.builder(
             key: ValueKey('$_section-$_listVersion'),
             controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(2, 4, 2, 6),
+            padding: const EdgeInsets.fromLTRB(0, 2, 0, 0),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: columns,
               mainAxisSpacing: gap,

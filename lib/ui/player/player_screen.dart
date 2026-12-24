@@ -731,9 +731,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
                     flex: 4,
                     child: Row(
                       children: [
-                        _buildMobileCategoryPane(s, uiLocale),
-                        Container(width: 1, color: Colors.white.withValues(alpha: 0.05)),
+                        // Channel list sits next to the video; the category
+                        // rail is the far-right column.
                         _buildMobileChannelPane(s, uiLocale, bottomPad),
+                        Container(width: 1, color: Colors.white.withValues(alpha: 0.05)),
+                        _buildMobileCategoryPane(s, uiLocale),
                       ],
                     ),
                   ),
@@ -950,9 +952,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
           Expanded(
             child: Row(
               children: [
-                _buildMobileCategoryPane(s, uiLocale),
-                Container(width: 1, color: _accent.withValues(alpha: 0.1)),
                 _buildMobileChannelPane(s, uiLocale, bottomPad),
+                Container(width: 1, color: _accent.withValues(alpha: 0.1)),
+                _buildMobileCategoryPane(s, uiLocale),
               ],
             ),
           ),
@@ -1089,62 +1091,200 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     );
   }
 
+  /// Vertical category rail on the far right: a slim column with a small
+  /// header, then one accent-lit card per category (icon, count badge, short
+  /// label). Same visual language as the landscape dashboard rail so the two
+  /// screens feel like one app.
   Widget _buildMobileCategoryPane(AppStrings s, Locale uiLocale) {
     final groups = _groupNames;
+    final counts = <String, int>{};
+    for (final c in widget.channels) {
+      final isMovie = c.type == 'movie' ||
+          c.group.toLowerCase().contains('movie') ||
+          c.group.toLowerCase().contains('cinema');
+      if (!isMovie) counts[c.group] = (counts[c.group] ?? 0) + 1;
+    }
+
     return Container(
-      width: 100,
-      color: const Color(0xFF0A0E14),
-      child: ListView.builder(
-        padding: const EdgeInsets.only(top: 8),
-        itemCount: groups.length,
-        itemBuilder: (context, i) {
-          final g = groups[i];
-          final selected = g == _selectedGroup;
-          return InkWell(
-            onTap: () => setState(() => _selectedGroup = g),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutCubic,
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-              margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: selected ? _accent.withValues(alpha: 0.12) : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                border: Border(
-                  left: BorderSide(
-                    color: selected ? _accent : Colors.transparent,
-                    width: 3,
+      width: 78,
+      decoration: BoxDecoration(
+        color: const Color(0xFF080C12),
+        border: Border(
+          left: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+        ),
+      ),
+      child: Column(
+        children: [
+          // ── Rail header ───────────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
+            child: Column(
+              children: [
+                Text(
+                  s.categoriesTitle.toUpperCase(),
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.withRabarIfKurdish(
+                    uiLocale,
+                    TextStyle(
+                      color: Colors.white.withValues(alpha: 0.45),
+                      fontSize: 8,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.9,
+                    ),
                   ),
                 ),
-              ),
-              child: Column(
-                children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: selected
-                        ? Icon(Icons.live_tv_rounded, color: _accent, size: 18, key: const ValueKey('active'))
-                        : Icon(Icons.folder_outlined, color: Colors.white30, size: 16, key: const ValueKey('inactive')),
+                const SizedBox(height: 6),
+                Container(
+                  width: 20,
+                  height: 2,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(2),
+                    gradient: LinearGradient(
+                      colors: [
+                        _accent.withValues(alpha: 0.0),
+                        _accent,
+                        _accent.withValues(alpha: 0.0),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    g,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTheme.withRabarIfKurdish(
-                      uiLocale,
-                      TextStyle(
-                        color: selected ? _accent : Colors.white60,
-                        fontSize: 10,
-                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ],
+            ),
+          ),
+          // ── Category entries ──────────────────────────────────────────
+          Expanded(
+            child: ListView.builder(
+              padding: const EdgeInsets.fromLTRB(5, 2, 5, 12),
+              itemCount: groups.length,
+              itemBuilder: (context, i) {
+                final g = groups[i];
+                final selected = g == _selectedGroup;
+                final count = counts[g] ?? 0;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: _categoryRailItem(
+                    uiLocale: uiLocale,
+                    label: g,
+                    count: count,
+                    selected: selected,
+                    onTap: () => setState(() => _selectedGroup = g),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// One entry of the category rail: icon over a small label, with a count
+  /// badge tucked in the corner. The selected entry is accent-lit with a soft
+  /// halo so the eye finds it without the rail getting loud.
+  Widget _categoryRailItem({
+    required Locale uiLocale,
+    required String label,
+    required int count,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 260),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          color: selected
+              ? _accent.withValues(alpha: 0.14)
+              : Colors.white.withValues(alpha: 0.02),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected
+                ? _accent.withValues(alpha: 0.55)
+                : Colors.white.withValues(alpha: 0.05),
+            width: selected ? 1.2 : 1,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: _accent.withValues(alpha: 0.35),
+                    blurRadius: 16,
+                    spreadRadius: -4,
+                  ),
+                ]
+              : const [],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Icon + count badge
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  selected
+                      ? Icons.live_tv_rounded
+                      : Icons.folder_outlined,
+                  color: selected
+                      ? _accent
+                      : Colors.white.withValues(alpha: 0.45),
+                  size: 19,
+                ),
+                if (count > 0)
+                  Positioned(
+                    right: -10,
+                    top: -5,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? _accent
+                            : Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                      child: Text(
+                        '$count',
+                        style: TextStyle(
+                          color: selected ? Colors.black : Colors.white70,
+                          fontSize: 7.5,
+                          fontWeight: FontWeight.w900,
+                          height: 1.1,
+                        ),
                       ),
                     ),
                   ),
-                ],
+              ],
+            ),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.withRabarIfKurdish(
+                uiLocale,
+                TextStyle(
+                  color: selected
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.55),
+                  fontSize: 9,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  height: 1.2,
+                ),
               ),
             ),
-          );
-        },
+          ],
+        ),
       ),
     );
   }

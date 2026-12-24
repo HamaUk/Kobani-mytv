@@ -864,35 +864,62 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
                               _reopenCurrentStream();
                             }
                           },
-                          child: Material(
-                            color: Colors.black.withValues(alpha: 0.65),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                              side: BorderSide(
-                                color: isSelected ? Colors.redAccent : Colors.white24,
-                                width: isSelected ? 1.5 : 1.0,
-                              ),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOut,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
                             ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (isSelected) ...[
-                                    const Icon(Icons.play_circle_outline, color: Colors.white, size: 16),
-                                    const SizedBox(width: 6),
-                                  ],
-                                  Text(
-                                    s['name'],
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? _accent.withValues(alpha: 0.18)
+                                  : Colors.black.withValues(alpha: 0.55),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? _accent.withValues(alpha: 0.75)
+                                    : Colors.white.withValues(alpha: 0.12),
+                                width: isSelected ? 1.2 : 1,
+                              ),
+                              boxShadow: isSelected
+                                  ? [
+                                      BoxShadow(
+                                        color: _accent.withValues(alpha: 0.30),
+                                        blurRadius: 14,
+                                        spreadRadius: -4,
+                                      ),
+                                    ]
+                                  : const [],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isSelected) ...[
+                                  Container(
+                                    width: 5,
+                                    height: 5,
+                                    decoration: BoxDecoration(
+                                      color: _accent,
+                                      shape: BoxShape.circle,
                                     ),
                                   ),
+                                  const SizedBox(width: 6),
                                 ],
-                              ),
+                                Text(
+                                  s['name'],
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.white
+                                        : Colors.white.withValues(alpha: 0.72),
+                                    fontSize: 11.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -911,17 +938,26 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Material(
-                    color: Colors.black.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
+                    color: Colors.black.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(11),
+                    clipBehavior: Clip.antiAlias,
                     child: InkWell(
                       onTap: _toggleFullscreen,
-                      borderRadius: BorderRadius.circular(8),
-                      child: const Padding(
-                        padding: EdgeInsets.all(8.0),
-                        child: Icon(
+                      borderRadius: BorderRadius.circular(11),
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.10),
+                          ),
+                        ),
+                        child: const Icon(
                           Icons.fullscreen_rounded,
                           color: Colors.white,
-                          size: 26,
+                          size: 22,
                         ),
                       ),
                     ),
@@ -963,86 +999,230 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     );
   }
 
+  /// Player header above the video: brand mark on the left, the live channel
+  /// name in the middle, cast + settings on the right. One slim band (tinted
+  /// surface, hairline edge, accent glow bleeding in from the left) so it
+  /// reads as part of the video rather than a separate toolbar.
   Widget _buildMobileHeader(AppStrings s, Locale uiLocale) {
+    final g = _current.group.toLowerCase();
+    final isLive = _current.type != 'movie' &&
+        !g.contains('movie') &&
+        !g.contains('cinema');
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0A0E14),
-        border: Border(bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05))),
+        color: const Color(0xFF0A0E14).withValues(alpha: 0.92),
+        border: Border(
+          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
-      child: Row(
+      child: Stack(
         children: [
-          const KobaniWordmark(height: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    _current.name.toUpperCase(),
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppTheme.withRabarIfKurdish(
-                      uiLocale,
-                      const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
+          // Subtle accent glow bleeding in from the left edge.
+          Positioned(
+            left: -30,
+            top: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              child: Container(
+                width: 110,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      _accent.withValues(alpha: 0.16),
+                      _accent.withValues(alpha: 0.0),
+                    ],
                   ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+            child: Row(
+              children: [
+                // ── Brand ─────────────────────────────────────────────────
+                const KobaniWordmark(height: 20),
+                const SizedBox(width: 12),
+                Container(
+                  width: 1,
+                  height: 20,
+                  color: Colors.white.withValues(alpha: 0.10),
+                ),
+                const SizedBox(width: 12),
+                // ── Channel name + group ──────────────────────────────────
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          if (isLive) ...[
+                            _livePill(),
+                            const SizedBox(width: 8),
+                          ],
+                          Flexible(
+                            child: Text(
+                              _current.name.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTheme.withRabarIfKurdish(
+                                uiLocale,
+                                const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.4,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _current.group.trim().isEmpty
+                            ? s.channelListTitle
+                            : _current.group.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.withRabarIfKurdish(
+                          uiLocale,
+                          TextStyle(
+                            color: Colors.white.withValues(alpha: 0.42),
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.4,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // ── Actions ───────────────────────────────────────────────
+                _headerAction(
+                  icon: Icons.cast_connected_rounded,
+                  tooltip: 'Cast',
+                  onTap: () async {
+                    final connected = await showDialog<bool>(
+                      context: context,
+                      builder: (_) => const DlnaDeviceDialog(),
+                    );
+                    if (connected == true && _player != null) {
+                      // DLNA casting takes over, pause the local player.
+                      _player!.pause();
+                      ref
+                          .read(dlnaServiceProvider)
+                          .castUrl(_current.url, title: _current.name);
+                    }
+                  },
+                ),
+                const SizedBox(width: 6),
+                _headerAction(
+                  icon: Icons.settings_outlined,
+                  tooltip: s.settingsTooltip,
+                  onTap: () async {
+                    await Navigator.push<void>(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SettingsScreen()),
+                    );
+                    if (mounted) {
+                      final newSettings = await AppSettingsData.load();
+                      setState(() => _settings = newSettings);
+                      // Re-arm the idle guard: the toggle may just have been
+                      // switched on.
+                      _startIdleGuard();
+                    }
+                  },
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          InkWell(
-            onTap: () async {
-              final connected = await showDialog<bool>(
-                context: context,
-                builder: (_) => const DlnaDeviceDialog(),
-              );
-              if (connected == true && _player != null) {
-                // DLNA casting takes over, pause the local player.
-                _player!.pause();
-                ref.read(dlnaServiceProvider).castUrl(_current.url, title: _current.name);
-              }
-            },
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.transparent,
-              ),
-              child: Icon(Icons.cast_connected_rounded, color: Colors.white.withValues(alpha: 0.7), size: 22),
-            ),
-          ),
-          const SizedBox(width: 4),
-          InkWell(
-            onTap: () async {
-              await Navigator.push<void>(
-                context,
-                MaterialPageRoute(builder: (_) => const SettingsScreen()),
-              );
-              if (mounted) {
-                final newSettings = await AppSettingsData.load();
-                setState(() => _settings = newSettings);
-                // Re-arm the idle guard: the toggle may just have been switched on.
-                _startIdleGuard();
-              }
-            },
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.transparent,
-              ),
-              child: Icon(Icons.settings_outlined, color: Colors.white.withValues(alpha: 0.7), size: 22),
-            ),
-          ),
         ],
+      ),
+    );
+  }
+
+  /// Small LIVE badge in the header: accent dot inside a tinted capsule.
+  Widget _livePill() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: _accent.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: _accent.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(
+                color: _accent,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(color: _accent.withValues(alpha: 0.8), blurRadius: 5),
+                ],
+              ),
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'LIVE',
+              style: TextStyle(
+                color: _accent,
+                fontSize: 8,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.8,
+                height: 1.1,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// One header action button: glass circle with a hairline edge and a soft
+  /// accent glow when pressed.
+  Widget _headerAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(11),
+        child: Container(
+          width: 38,
+          height: 38,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
+          ),
+          child: Icon(
+            icon,
+            color: Colors.white.withValues(alpha: 0.78),
+            size: 19,
+          ),
+        ),
       ),
     );
   }
@@ -1387,6 +1567,7 @@ class _GhostenPlayerInfoView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -1394,24 +1575,58 @@ class _GhostenPlayerInfoView extends StatelessWidget {
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Live pill: accent dot inside a tinted capsule.
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: accent.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(6),
-                boxShadow: [BoxShadow(color: Colors.white.withValues(alpha: 0.3), blurRadius: 10)],
+                border: Border.all(color: accent.withValues(alpha: 0.5)),
               ),
-              child: const Text('LIVE', style: TextStyle(color: Colors.black, fontSize: 12, fontWeight: FontWeight.w900)),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(color: accent.withValues(alpha: 0.8), blurRadius: 5),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    'LIVE',
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.9,
+                      height: 1.1,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(width: 16),
-            Text(
-              channel.name,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 34,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -1,
-                shadows: [Shadow(color: Colors.black, blurRadius: 15)],
+            const SizedBox(width: 14),
+            Flexible(
+              child: Text(
+                channel.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.8,
+                  height: 1.1,
+                  shadows: [
+                    Shadow(color: Colors.black, blurRadius: 14),
+                  ],
+                ),
               ),
             ),
           ],
@@ -1419,11 +1634,13 @@ class _GhostenPlayerInfoView extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           channel.group.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 3,
+            color: accent.withValues(alpha: 0.85),
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 2.6,
           ),
         ),
       ],

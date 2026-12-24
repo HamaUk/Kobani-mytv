@@ -325,7 +325,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           child: movies.isEmpty 
             ? _buildEmptyState(s, title: 'No movies found', subtitle: 'Try a different filter or search term')
             : ListView.builder(
-                padding: const EdgeInsets.only(bottom: 40),
+                // Clear the floating bottom navigation bar (fade band + bar).
+                padding: EdgeInsets.only(bottom: _navContentBottom(context) + 24),
                 itemCount: sortedCategories.length,
                 itemBuilder: (context, i) {
                   final cat = sortedCategories[i];
@@ -712,6 +713,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           onPopInvokedWithResult: _handleBackPress,
           child: Scaffold(
             backgroundColor: AppTheme.backgroundBlack,
+            // Let the page content run behind the bottom navigation bar so the
+            // bar's faded top edge blends into it instead of cutting a line.
+            extendBody: portrait,
             body: DynamicBackground(
               preset: settings.gradientPreset,
               imageUrl: heroImage,
@@ -1284,12 +1288,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             ),
           );
         }),
-        // Extra bottom padding: portrait = behind bottom nav, landscape = safe area bottom inset
+        // Extra bottom padding: portrait = behind the bottom nav (fade band +
+        // bar + system inset), landscape = safe area bottom inset.
         SliverToBoxAdapter(
           child: Builder(builder: (ctx) {
             final isLandscape = MediaQuery.orientationOf(ctx) == Orientation.landscape;
             final insets = MediaQuery.paddingOf(ctx);
-            return SizedBox(height: isLandscape ? math.max(insets.bottom + 20, 40) : 120);
+            return SizedBox(
+              height: isLandscape
+                  ? math.max(insets.bottom + 20, 40)
+                  : _navContentBottom(ctx) + 24,
+            );
           }),
         ),
       ],
@@ -2235,37 +2244,80 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     );
   }
 
+  /// Height of the transparent fade band that sits above the bar's buttons and
+  /// melts the bar's top edge into the page content scrolling behind it.
+  static const double _navFadeHeight = 36;
+
+  /// Bottom padding that page content must reserve so its last row can scroll
+  /// clear of the bottom navigation bar (which now floats over the body).
+  double _navContentBottom(BuildContext context) =>
+      _navFadeHeight + kBottomNavigationBarHeight + MediaQuery.viewPaddingOf(context).bottom;
+
   Widget _buildBottomNav(AppStrings s, double bottomInset, AppSettingsData settings) {
     final accent = _accent;
+    // The bar's own surface colour.
+    const base = Color(0xFF080C12);
 
     return Theme(
       data: Theme.of(context).copyWith(
         splashColor: Colors.transparent,
         highlightColor: Colors.transparent,
       ),
-      child: BottomNavigationBar(
-        backgroundColor: const Color(0xFF080C12),
-        type: BottomNavigationBarType.fixed,
-        selectedItemColor: accent,
-        unselectedItemColor: Colors.white38,
-        currentIndex: _navIndex,
-        elevation: 16,
-        onTap: (index) {
-          HapticFeedback.selectionClick();
-          setState(() => _navIndex = index);
-        },
-        items: [
-          BottomNavigationBarItem(
-            icon: const ImageIcon(AssetImage('assets/images/flixy/ic_tv.png'), size: 24),
-            label: s.navLiveTv,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Fade band: starts at fully transparent (alpha 0) at its very top
+          // edge and ramps to the bar's solid colour at its bottom, so there is
+          // no hard line where the bar meets the content.
+          IgnorePointer(
+            child: Container(
+              height: _navFadeHeight,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    base.withOpacity(0.0),
+                    base.withOpacity(0.10),
+                    base.withOpacity(0.36),
+                    base.withOpacity(0.72),
+                    base.withOpacity(0.94),
+                    base,
+                  ],
+                  stops: const [0.0, 0.22, 0.46, 0.70, 0.88, 1.0],
+                ),
+              ),
+            ),
           ),
-          BottomNavigationBarItem(
-            icon: const ImageIcon(AssetImage('assets/images/flixy/ic_play_border.png'), size: 24),
-            label: s.navMovies,
-          ),
-          BottomNavigationBarItem(
-            icon: const Icon(Icons.sports_soccer_rounded, size: 26),
-            label: s.navSport,
+          BottomNavigationBar(
+            // Solid bar below the fade, zero elevation so it casts no shadow
+            // line of its own.
+            backgroundColor: base,
+            type: BottomNavigationBarType.fixed,
+            selectedItemColor: accent,
+            unselectedItemColor: Colors.white38,
+            currentIndex: _navIndex,
+            elevation: 0,
+            onTap: (index) {
+              HapticFeedback.selectionClick();
+              setState(() => _navIndex = index);
+            },
+            items: [
+              BottomNavigationBarItem(
+                icon: const ImageIcon(AssetImage('assets/images/flixy/ic_tv.png'), size: 24),
+                label: s.navLiveTv,
+              ),
+              BottomNavigationBarItem(
+                icon: const ImageIcon(AssetImage('assets/images/flixy/ic_play_border.png'), size: 24),
+                label: s.navMovies,
+              ),
+              BottomNavigationBarItem(
+                icon: const Icon(Icons.sports_soccer_rounded, size: 26),
+                label: s.navSport,
+              ),
+            ],
           ),
         ],
       ),

@@ -215,7 +215,9 @@ class _OpticTvAppState extends ConsumerState<OpticTvApp> with WidgetsBindingObse
       navigatorKey: appNavigatorKey,
       title: 'BRUSK 4K',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkThemeForUi(uiLocale, settings.gradientPreset),
+      theme: settings.useBazTheme
+          ? AppTheme.bazThemeForUi(uiLocale, palette: settings.bazPalette)
+          : AppTheme.darkThemeForUi(uiLocale, settings.gradientPreset),
       locale: const Locale('en'),
       builder: (context, child) {
         return Consumer(

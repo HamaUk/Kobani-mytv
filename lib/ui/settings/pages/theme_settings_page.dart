@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'base_settings_page.dart';
 import '../settings_kit.dart';
 import '../../../core/theme.dart';
+import '../../../core/baz_theme.dart';
 import '../../../l10n/app_strings.dart';
 import '../../../providers/app_locale_provider.dart';
 import '../../../providers/ui_settings_provider.dart';
@@ -81,6 +82,68 @@ class ThemeSettingsPage extends ConsumerWidget {
           const SizedBox(height: SettingsStyle.sectionGap),
           SettingsEntrance(
             index: 3,
+            reduceMotion: reduceMotion,
+            child: SettingsSectionHeader(label: 'Baz Theme', accent: accent),
+          ),
+          SettingsEntrance(
+            index: 4,
+            reduceMotion: reduceMotion,
+            child: Text(
+              'Liquid Glass colours from Baz 3.1. Turn it on to swap the accent '
+              'for one of six palettes.',
+              style: const TextStyle(
+                color: SettingsStyle.caption,
+                fontSize: 12.5,
+                height: 1.35,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          SettingsEntrance(
+            index: 5,
+            reduceMotion: reduceMotion,
+            child: SettingsCard(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  SettingsSwitchTile(
+                    title: 'Use Baz theme',
+                    subtitle: 'Colours, ink and glass from Baz',
+                    value: uiSettings.useBazTheme,
+                    accent: accent,
+                    icon: Icons.brightness_6_rounded,
+                    iconColor: const Color(0xFFFFB020),
+                    onChanged: (v) => ref
+                        .read(appUiSettingsProvider.notifier)
+                        .apply(uiSettings.copyWith(useBazTheme: v)),
+                  ),
+                  if (uiSettings.useBazTheme) ...[
+                    const SettingsRowDivider(indent: 14),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          for (final p in BazPalette.values)
+                            _BazPaletteChip(
+                              palette: p,
+                              isSelected: uiSettings.bazPalette == p,
+                              onTap: () => ref
+                                  .read(appUiSettingsProvider.notifier)
+                                  .apply(uiSettings.copyWith(bazPalette: p)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: SettingsStyle.sectionGap),
+          SettingsEntrance(
+            index: 6,
             reduceMotion: reduceMotion,
             child: SettingsSectionHeader(label: s.settingsGroupBehaviour, accent: accent),
           ),
@@ -251,6 +314,73 @@ class _ThemeCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A Baz accent swatch: the colour straddling its dark and light stops, with a
+/// ring on the selected one.
+class _BazPaletteChip extends StatelessWidget {
+  final BazPalette palette;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _BazPaletteChip({
+    required this.palette,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = palette.darkAccent;
+    final light = palette.lightAccent;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: palette.label,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutQuart,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isSelected ? dark : Colors.white.withValues(alpha: 0.10),
+                width: isSelected ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(colors: [dark, light]),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  palette.label,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

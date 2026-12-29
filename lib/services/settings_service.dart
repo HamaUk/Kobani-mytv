@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/theme.dart';
+import '../core/baz_theme.dart';
 
 /// How much the player buffers before it starts.
 ///
@@ -50,6 +51,17 @@ class AppSettingsData {
   /// Preferred audio track language: `auto`, `ar`, `en` or `ku`.
   final String audioLanguage;
 
+  /// Which palette family drives the accent.
+  ///
+  /// `false` keeps Brusk's original 8 gradient presets; `true` switches to the
+  /// 6 Baz palettes. The two models are kept side by side so a user who never
+  /// turns Baz on sees no change at all, and the existing saved
+  /// [gradientPreset] keeps resolving either way.
+  final bool useBazTheme;
+
+  /// The active Baz palette (only read while [useBazTheme] is true).
+  final BazPalette bazPalette;
+
   const AppSettingsData({
     this.keepScreenOnWhilePlaying = true,
     this.videoFit = BoxFit.fill,
@@ -70,6 +82,8 @@ class AppSettingsData {
     this.resumeLastChannel = false,
     this.stillWatching = false,
     this.audioLanguage = 'auto',
+    this.useBazTheme = false,
+    this.bazPalette = BazPalette.amber,
   });
 
   static Future<AppSettingsData> load() async {
@@ -95,6 +109,8 @@ class AppSettingsData {
       resumeLastChannel: p.getBool(_kResumeLastChannel) ?? false,
       stillWatching: p.getBool(_kStillWatching) ?? false,
       audioLanguage: _decodeAudioLanguage(p.getString(_kAudioLanguage)),
+      useBazTheme: p.getBool(_kUseBazTheme) ?? false,
+      bazPalette: decodeBazPalette(p.getString(_kBazPalette)),
     );
   }
 
@@ -119,6 +135,8 @@ class AppSettingsData {
     await p.setBool(_kResumeLastChannel, resumeLastChannel);
     await p.setBool(_kStillWatching, stillWatching);
     await p.setString(_kAudioLanguage, audioLanguage);
+    await p.setBool(_kUseBazTheme, useBazTheme);
+    await p.setString(_kBazPalette, bazPalette.name);
   }
 
   AppSettingsData copyWith({
@@ -141,6 +159,8 @@ class AppSettingsData {
     bool? resumeLastChannel,
     bool? stillWatching,
     String? audioLanguage,
+    bool? useBazTheme,
+    BazPalette? bazPalette,
   }) {
     return AppSettingsData(
       keepScreenOnWhilePlaying: keepScreenOnWhilePlaying ?? this.keepScreenOnWhilePlaying,
@@ -162,6 +182,8 @@ class AppSettingsData {
       resumeLastChannel: resumeLastChannel ?? this.resumeLastChannel,
       stillWatching: stillWatching ?? this.stillWatching,
       audioLanguage: audioLanguage ?? this.audioLanguage,
+      useBazTheme: useBazTheme ?? this.useBazTheme,
+      bazPalette: bazPalette ?? this.bazPalette,
     );
   }
 
@@ -213,6 +235,18 @@ class AppSettingsData {
     };
   }
 
+  /// Resolve a persisted Baz palette name, falling back to Amber.
+  ///
+  /// Public because the theme page and the theme builder both need to agree
+  /// on the fallback.
+  static BazPalette decodeBazPalette(String? raw) {
+    if (raw == null) return BazPalette.amber;
+    return BazPalette.values.firstWhere(
+      (v) => v.name == raw,
+      orElse: () => BazPalette.amber,
+    );
+  }
+
   static String labelForFit(BoxFit fit) {
     return switch (fit) {
       BoxFit.contain => 'Contain (letterbox)',
@@ -245,3 +279,5 @@ const _kDoubleBackExit = 'settings_double_back_exit';
 const _kResumeLastChannel = 'settings_resume_last_channel';
 const _kStillWatching = 'settings_still_watching';
 const _kAudioLanguage = 'settings_audio_language';
+const _kUseBazTheme = 'settings_use_baz_theme';
+const _kBazPalette = 'settings_baz_palette';

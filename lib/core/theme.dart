@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'baz_theme.dart';
+
 /// Backdrop style for dashboard shell, featured hero, and settings (persisted).
 enum AppGradientPreset { classic, ocean, goldSunset, violetHaze, emberGlow, emeraldForest, cyberpunk, midnightBlue }
 
@@ -39,6 +41,20 @@ class AppTheme {
 
   static Color accentColorDim(AppGradientPreset p) {
     return accentColor(p).withValues(alpha: 0.7);
+  }
+
+  /// The accent in effect for the current settings.
+  ///
+  /// While the Baz theme is on, the Baz palette wins; otherwise the original
+  /// preset does.
+  static Color accentFor({
+    required AppGradientPreset preset,
+    required bool useBaz,
+    required BazPalette bazPalette,
+    Brightness brightness = Brightness.dark,
+  }) {
+    if (!useBaz) return accentColor(preset);
+    return bazPalette.accentFor(brightness);
   }
 
   static ThemeData darkThemeForUi(Locale uiLocale, AppGradientPreset preset) {
@@ -129,6 +145,147 @@ class AppTheme {
 
   /// English UI — typography uses the default platform / Material font.
   static ThemeData get darkTheme => darkThemeForUi(const Locale('en'), AppGradientPreset.emberGlow);
+
+  /// The Baz look: tokens from `Look`, accent from one of the 6 palettes.
+  ///
+  /// Kept separate from [darkThemeForUi] so the original Brusk skin stays
+  /// byte-identical when the Baz theme is off, and so the two can be switched
+  /// at runtime without either one's ThemeData leaking into the other.
+  static ThemeData bazThemeForUi(
+    Locale uiLocale, {
+    required BazPalette palette,
+    Brightness brightness = Brightness.dark,
+  }) {
+    final t = BazTokens.of(brightness);
+    final accent = palette.accentFor(brightness);
+    final ink = bazOnAccent(accent);
+    final useRabar = uiLocale.languageCode == 'ckb';
+    // Baz sets Inter for Latin text and Vazirmatn for Kurdish; Brusk already
+    // carries Rabar for Kurdish, so only the Latin side is swapped.
+    final latin = useRabar ? null : BazFonts.latin;
+    final rabar =
+        useRabar ? const TextStyle(fontFamily: rabarFontFamily) : const TextStyle();
+
+    TextStyle s(double size, FontWeight weight, Color color) => TextStyle(
+          fontSize: size,
+          fontWeight: weight,
+          color: color,
+          fontFamily: latin,
+        ).merge(rabar);
+
+    final radius = BorderRadius.circular(BazSurfaces.tileRadius);
+
+    return ThemeData(
+      brightness: brightness,
+      primaryColor: accent,
+      scaffoldBackgroundColor: t.base,
+      canvasColor: t.base,
+      dividerColor: t.line,
+      iconTheme: IconThemeData(color: accent),
+      colorScheme: ColorScheme(
+        brightness: brightness,
+        primary: accent,
+        onPrimary: ink,
+        secondary: accent,
+        onSecondary: ink,
+        tertiary: accent,
+        surface: t.base,
+        onSurface: t.text,
+        error: t.danger,
+        onError: bazOnAccent(t.danger),
+        outline: t.line,
+      ),
+      textTheme: TextTheme(
+        displayLarge: s(32, FontWeight.w700, t.text),
+        displayMedium: s(28, FontWeight.w700, t.text),
+        headlineSmall: s(22, FontWeight.w700, t.text),
+        titleLarge: s(20, FontWeight.w700, t.text),
+        titleMedium: s(16, FontWeight.w700, t.text),
+        titleSmall: s(14, FontWeight.w700, t.text),
+        bodyLarge: s(16, FontWeight.w400, t.text),
+        bodyMedium: s(14, FontWeight.w400, t.dim),
+        bodySmall: s(12, FontWeight.w400, t.faint),
+        labelLarge: s(14, FontWeight.w500, t.text),
+        labelMedium: s(12, FontWeight.w500, t.dim),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: ink,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          elevation: 0,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: ink,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          elevation: 0,
+        ),
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        foregroundColor: t.text,
+        elevation: 0,
+        centerTitle: false,
+        iconTheme: IconThemeData(color: t.text, size: 24),
+        titleTextStyle: s(19, FontWeight.w700, t.text),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: t.fill,
+        hintStyle: TextStyle(color: t.faint, fontSize: 14),
+        labelStyle: TextStyle(color: t.text, fontWeight: FontWeight.w500),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: t.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: t.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: accent, width: 1.5),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? ink : t.dim,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? accent : t.fill,
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: t.line, thickness: 1),
+    );
+  }
+
+  /// Baz shell backdrop: the base colour washed by the aurora tints.
+  ///
+  /// This is what replaces the flat black when the Baz theme is on — the
+  /// equivalent of `Look.clouds` on the app side.
+  static LinearGradient bazShellGradient(
+    BazPalette palette, {
+    Brightness brightness = Brightness.dark,
+  }) {
+    final t = BazTokens.of(brightness);
+    final aurora = BazSurfaces.aurora(brightness);
+    final accent = palette.accentFor(brightness);
+    return LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        t.base,
+        Color.alphaBlend(aurora[0], t.base),
+        Color.alphaBlend(accent.withValues(alpha: 0.10), t.base),
+      ],
+    );
+  }
+
 
   /// Main dashboard / app shell behind content.
   static LinearGradient shellGradient(AppGradientPreset p) {
